@@ -1,4 +1,16 @@
 (() => {
+  const base = "/app/com.ictrek.openchamber/";
+  if (window.parent !== window && new URLSearchParams(location.search).get("embedded") === "1") {
+    try {
+      const workspace = window.parent;
+      if (workspace.__OPENCHAMBER_VOS_BASE__ === base && workspace.openchamberVosReady) {
+        window.openchamberVosReady = workspace.openchamberVosReady;
+        return;
+      }
+    } catch {
+      // A cross-origin parent cannot share a workspace VOS session.
+    }
+  }
   const isString = value => Object(value) !== value && String(value) === value;
   var b64 = function (bytes) {
     return btoa(String.fromCharCode.apply(null, bytes))
@@ -73,7 +85,6 @@
   }
 
 
-  const base = "/app/com.ictrek.openchamber/";
   const clientId = "com.ictrek.openchamber";
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const bounded = promise => Promise.race([promise, sleep(10_000).then(() => {

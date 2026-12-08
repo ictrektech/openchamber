@@ -1,6 +1,6 @@
 # OpenChamber on VOS
 
-In the VOS App Drawer, expand **openchamber** and select **Workspace**. The same group contains **VOS user and API guide**, **IM bot**, **VOS API operations**, and **VOS diagnostics and repair**. OpenChamber uses your current VOS account and the existing API routes. Select a V-Scheduler model from the chat model menu or open the provider settings to connect a third-party provider with its own credentials and a supported preset.
+Select **openchamber** in the VOS App Drawer to open the workspace. In **Settings**, the **OpenChamber** group contains **IM bot**. The **VOS** group contains **User and API guide**, **API operations**, and **Diagnostics and repair**. OpenChamber uses your current VOS account and the existing API routes. Select a V-Scheduler model from the chat model menu or open the provider settings to connect a third-party provider with its own credentials and a supported preset.
 
 Your workspace and conversation data live in the app storage selected at installation. Projects can be managed in OpenChamber's project view, and files can be removed from the workspace file browser.
 
@@ -14,7 +14,7 @@ Use the vos-platform skill in an OpenCode session to discover VOS APIs and conne
 
 In Settings → Appearance → Language select Follow VOS or a fixed language. The VOS preference is kept for this account in the browser.
 
-Open **IM bot** in the **openchamber** group in the VOS App Drawer. Select Telegram, Feishu, Lark, Discord, Slack, WeChat, WeCom, DingTalk or QQ. Choose a model provider, then a model from the available chat models for your current VOS account. If the model supports thinking levels, select a level or keep **Default**. Connect third-party providers in Workspace and use **Refresh model list** to load them. For WeChat, scan to link the sender. For other platforms, use the instructions under **Allowed sender ID** to retrieve the correct platform identifier. The bot creates an OpenCode session for each accepted text message. Use a separate bot and a dedicated conversation. Disabling a bot removes its connection credentials.
+In the workspace, open **Settings → OpenChamber → IM bot**. Select Telegram, Feishu, Lark, Discord, Slack, WeChat, WeCom, DingTalk or QQ. Choose a model provider, then a model from the available chat models for your current VOS account. If the model supports thinking levels, select a level or keep **Default**. Connect third-party providers in Workspace and use **Refresh model list** to load them. For WeChat, scan to link the sender. For other platforms, use the instructions under **Allowed sender ID** to retrieve the correct platform identifier. The bot creates an OpenCode session for each accepted text message. Use a separate bot and a dedicated conversation. Disabling a bot removes its connection credentials.
 
 Telegram uses a token from BotFather and a numeric private-message sender ID. Remove any outgoing webhook before enabling polling. Feishu and Lark use the app ID, app secret, chat ID, and sender open ID. Grant access to message history and sending, and add the bot to the chat. Discord uses its bot token and numeric channel and sender IDs. Grant View Channel, Read Message History, and Send Messages, and enable Message Content where required. Slack uses an xoxb bot token, conversation ID, and member ID. Give the bot the matching history scope and chat:write, and add the bot to the conversation.
 
@@ -50,7 +50,7 @@ GET _vos/help?lang=en or ?lang=zh-CN opens this guide in the application.
 
 ## VOS diagnostics and repair
 
-Open **VOS diagnostics and repair** in the **openchamber** group in the VOS App Drawer. A system administrator can authorize diagnostics and inspect installed apps, application containers, logs, compute nodes, backends and inference deployments. Before restarting, stopping or removing a target, check its full ID in the preview and confirm. A diagnostics grant lasts 15 minutes and an operation preview lasts 60 seconds.
+In the workspace, open **Settings → VOS → Diagnostics and repair**. A system administrator can authorize diagnostics and inspect installed apps, application containers, logs, compute nodes, backends and inference deployments. Before restarting, stopping or removing a target, check its full ID in the preview and confirm. A diagnostics grant lasts 15 minutes and an operation preview lasts 60 seconds.
 
 In an existing OpenChamber conversation, a VOS system administrator can open the permission menu beside the composer (the shield icon), select **VOS operations** and confirm. Ask the vos_diagnostics tool to inspect a target or propose a repair. Uncheck **VOS operations** to revoke the grant early. The host-mode API contract stays the same. The session grant lasts 30 minutes. Signing out, turning off VOS operations, or losing the role revokes access. A repair proposal requires confirmation in that conversation.
 
@@ -75,7 +75,7 @@ Errors return `error` and may include `detail`. For HTTP 400, correct the target
 
 ## Call the VOS platform API
 
-Run vos-call GET /platform/v1000/openapi.json to inspect the installed VOS API. Prefix a /v1000 path from OpenAPI with /platform. GET and HEAD use the current account directly. Writes with JSON return HTTP 202 and an id. In the VOS App Drawer, expand **openchamber** and open **VOS API operations**, review the request method, target and parameters, then run or decline the request. Use vos-call GET /platform/requests/<id> to read the result.
+Run vos-call GET /platform/v1000/openapi.json to inspect the installed VOS API. Prefix a /v1000 path from OpenAPI with /platform. GET and HEAD use the current account directly. Writes with JSON return HTTP 202 and an id. Open **Settings → VOS → API operations**, review the request method, target and parameters, then run or decline the request. Use vos-call GET /platform/requests/<id> to read the result.
 
 A request can be pending, running, declined, finished or failed. A finished result includes the upstream HTTP status and the response as JSON or text. Requests expire after 10 minutes. The JSON request limit is 1 MiB and the result limit is 8 MiB. Use the corresponding app's upload and download routes to work with files.
 
@@ -85,7 +85,7 @@ Install the corresponding VOS app on the same device. In OpenChamber, ask for a 
 
 - Gitea examples: `vos-call GET /gitea/api/v1/user`, `vos-call GET '/gitea/api/v1/user/repos?page=1&limit=25'`.
 - GARM examples: `vos-call GET /garm/api/v1/jobs`, `vos-call GET /garm/api/v1/pools`.
-- Issue or runner changes return HTTP 202 with `id` and `state: pending`. Open **VOS API operations** in the **openchamber** group in the VOS App Drawer, verify the method, target and JSON, then run or decline. Read the result with `vos-call GET /platform/requests/REQUEST_ID`.
+- Issue or runner changes return HTTP 202 with `id` and `state: pending`. Open **Settings → VOS → API operations**, verify the method, target and JSON, then run or decline. Read the result with `vos-call GET /platform/requests/REQUEST_ID`.
 
 | Method and path after /gitea/api/v1 | Request and response |
 | --- | --- |

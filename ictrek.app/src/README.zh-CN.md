@@ -1,6 +1,6 @@
 # OpenChamber on VOS
 
-在 VOS 应用抽屉展开「openchamber」，选择「工作区」。同一分组内也可打开「VOS 使用与 API」「IM 机器人」「VOS API 操作」和「VOS 诊断与修复」。应用使用当前 VOS 账户，各页面使用原有 API。可在对话的模型菜单选择 V-Scheduler 模型，也可在供应商设置里按预设添加第三方供应商及其凭据。
+在 VOS 应用抽屉点击「openchamber」进入工作区。打开工作区的「设置」，在「OpenChamber」分组打开「IM 机器人」，在「VOS」分组打开「使用与 API」「API 操作」或「诊断与修复」。应用使用当前 VOS 账户，各页面使用原有 API。可在对话的模型菜单选择 V-Scheduler 模型，也可在供应商设置里按预设添加第三方供应商及其凭据。
 
 工作区和会话数据保存在应用安装时选定的存储位置。通过项目页面管理项目，通过工作区文件浏览器清理文件。
 
@@ -14,7 +14,7 @@
 
 在「设置 → 外观 → 语言」选择「跟随 VOS」或固定语言。语言偏好按账户保存在当前浏览器中。
 
-在应用抽屉的「openchamber」分组内打开「IM 机器人」。选择 Telegram、飞书、Lark、Discord、Slack、微信、企业微信、钉钉或 QQ，从下拉列表选择当前 VOS 账户可用的对话模型供应商和模型。有思考档位的模型可以选择「思考级别」，也可保留「默认」。在工作区连接第三方供应商后，点击「刷新模型列表」。微信扫码后自动绑定允许的发送者。其他平台请按「允许的发送者 ID」下方提示取得对应平台 ID。机器人会为每条接收的文本创建 OpenCode 会话。请使用专用机器人和会话。关闭机器人会清除该平台的连接凭据。
+在工作区打开「设置 → OpenChamber → IM 机器人」。选择 Telegram、飞书、Lark、Discord、Slack、微信、企业微信、钉钉或 QQ，从下拉列表选择当前 VOS 账户可用的对话模型供应商和模型。有思考档位的模型可以选择「思考级别」，也可保留「默认」。在工作区连接第三方供应商后，点击「刷新模型列表」。微信扫码后自动绑定允许的发送者。其他平台请按「允许的发送者 ID」下方提示取得对应平台 ID。机器人会为每条接收的文本创建 OpenCode 会话。请使用专用机器人和会话。关闭机器人会清除该平台的连接凭据。
 
 Telegram 填写 BotFather 令牌和私聊发送者的数字 ID，启用前关闭已有的 webhook。飞书和 Lark 填写应用 ID、应用密钥、会话 ID 和发送者 open ID，为应用授予读取会话消息和发送消息的权限，再将机器人加入会话。Discord 填写机器人令牌、频道和发送者的数字 ID，允许查看频道、读取历史和发送消息，按需开启 Message Content。Slack 填写 xoxb 机器人令牌、会话 ID 和成员 ID，授予对应历史读取权限和 chat:write，再将机器人加入会话。
 
@@ -50,7 +50,7 @@ GET _vos/help?lang=zh-CN 或 ?lang=en 在应用内打开本文档。
 
 ## VOS 诊断与修复
 
-在应用抽屉的「openchamber」分组内打开「VOS 诊断与修复」，系统管理员点击「授权诊断」。可查看已安装应用、应用容器和日志，诊断设备、后端和推理部署。执行重启、停止或清理前，核对预览中的完整目标 ID，再点击确认。授权有效期为 15 分钟，操作预览有效期为 60 秒。
+在工作区打开「设置 → VOS → 诊断与修复」，系统管理员点击「授权诊断」。可查看已安装应用、应用容器和日志，诊断设备、后端和推理部署。执行重启、停止或清理前，核对预览中的完整目标 ID，再点击确认。授权有效期为 15 分钟，操作预览有效期为 60 秒。
 
 在已创建的 OpenChamber 会话中，VOS 系统管理员可点击输入框旁的盾牌，选择「VOS 运维」并确认。随后可让 vos_diagnostics 工具查询状态、日志或提出修复。取消勾选可提前收回授权。host-mode 接口契约保持一致。会话授权有效期为 30 分钟，退出登录、关闭授权或角色被撤销后失效。修复提议需在当前对话中核对并确认。
 
@@ -75,7 +75,7 @@ GET _vos/help?lang=zh-CN 或 ?lang=en 在应用内打开本文档。
 
 ## 调用 VOS 平台 API
 
-运行 vos-call GET /platform/v1000/openapi.json 查询当前 VOS 的接口。使用 /platform 加上 OpenAPI 中的 /v1000 路径。GET 和 HEAD 直接使用当前账号授权。需要 JSON 请求体的写操作返回 HTTP 202 和 id，打开应用抽屉的「openchamber → VOS API 操作」查看请求方法、目标和参数，确认或拒绝。使用 vos-call GET /platform/requests/<id> 查询结果。
+运行 vos-call GET /platform/v1000/openapi.json 查询当前 VOS 的接口。使用 /platform 加上 OpenAPI 中的 /v1000 路径。GET 和 HEAD 直接使用当前账号授权。需要 JSON 请求体的写操作返回 HTTP 202 和 id，打开工作区的「设置 → VOS → API 操作」查看请求方法、目标和参数，确认或拒绝。使用 vos-call GET /platform/requests/<id> 查询结果。
 
 请求状态为 pending、running、declined、finished 或 failed。finished 的 status 为上游 HTTP 状态码，response 是 JSON 或文本响应。请求保留 10 分钟，写请求 JSON 上限 1 MiB，结果上限 8 MiB。文件操作使用相应应用的上传和下载入口。
 
@@ -85,7 +85,7 @@ GET _vos/help?lang=zh-CN 或 ?lang=en 在应用内打开本文档。
 
 - Gitea 示例：`vos-call GET /gitea/api/v1/user`、`vos-call GET '/gitea/api/v1/user/repos?page=1&limit=25'`。
 - GARM 示例：`vos-call GET /garm/api/v1/jobs`、`vos-call GET /garm/api/v1/pools`。
-- 修改议题或 Runner 池返回 HTTP 202、`id` 和 `state: pending`。打开应用抽屉的「openchamber → VOS API 操作」，确认方法、目标和 JSON 后执行或拒绝。用 `vos-call GET /platform/requests/REQUEST_ID` 查询结果。
+- 修改议题或 Runner 池返回 HTTP 202、`id` 和 `state: pending`。打开工作区的「设置 → VOS → API 操作」，确认方法、目标和 JSON 后执行或拒绝。用 `vos-call GET /platform/requests/REQUEST_ID` 查询结果。
 
 | 方法和 /gitea/api/v1 之后的路径 | 请求和响应 |
 | --- | --- |

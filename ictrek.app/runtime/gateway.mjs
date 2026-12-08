@@ -245,6 +245,16 @@ function html(res, body) {
   res.end(body);
 }
 
+function settingsPageMarkup(page, mode) {
+  const style = `<style>
+html { color-scheme: ${mode}; background: transparent }
+body { max-width: none; margin: 0; padding: 0; background: transparent; color: CanvasText }
+body > h1:first-of-type, body > nav, body > a:first-child { display: none }
+#vos-ops { max-width: none; padding: 0 }
+</style>`;
+  return page.replace("</html>", style + "</html>");
+}
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, character => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -253,7 +263,8 @@ function escapeHtml(value) {
 
 function guidePage(language) {
   const source = guides[language].toString();
-  const inline = value => escapeHtml(value).replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
+  const inline = value => escapeHtml(value).replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`)
+    .replace(/\*\*([^*]+)\*\*/g, (_, text) => `<strong>${text}</strong>`);
   const content = source.trim().split(/\n{2,}/).map(block => {
     if (block.startsWith("| ")) {
       const [header, , ...rows] = block.split("\n").map(line =>
@@ -337,28 +348,41 @@ const web = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" });
       return res.end(browserStorage);
     }
+    const inSettings = url.searchParams.get("embedded") === "1";
+    const displayLanguage = inSettings && url.searchParams.has("lang")
+      ? (url.searchParams.get("lang") === "en" ? "en" : "zh")
+      : session?.locale;
+    const renderSettingsPage = markup => html(res, inSettings
+      ? settingsPageMarkup(markup, url.searchParams.get("theme") === "dark" ? "dark" : "light")
+      : markup);
     if (req.method === "GET" && path === "_vos/help") {
       const language = url.searchParams.get("lang") ?? (session?.locale === "en" ? "en" : "zh-CN");
-      return html(res, guidePage(language === "en" ? "en" : "zh-CN"));
+      return renderSettingsPage(guidePage(language === "en" ? "en" : "zh-CN"));
+    }
+    if (req.method === "GET" && inSettings && !session && ["_vos/diagnostics", "_vos/api-operations", "_vos/bots"].includes(path)) {
+      const message = displayLanguage === "en"
+        ? "The VOS session expired. Reopen OpenChamber from the App Drawer."
+        : "VOS 会话已过期。请从应用抽屉重新打开 OpenChamber。";
+      return renderSettingsPage(`<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body><p role="status">${message}</p></body></html>`);
     }
     if (req.method === "GET" && path === "_vos/diagnostics") {
       if (!session) return html(res, bootstrap);
       const contents = await readFile(join(distribution, "packages/web/dist/vos-ops.html"), "utf8");
       const runtime = `${base}runtime/${session.record.account}`;
-      return html(res, contents.replace("<head>", `<head>
+      return renderSettingsPage(contents.replace("<head>", `<head>
         <script>window.__OPENCHAMBER_VOS_BASE__ = ${JSON.stringify(base)};
         window.__OPENCHAMBER_API_BASE_URL__ = location.origin + ${JSON.stringify(runtime)};
-        window.__OPENCHAMBER_HOST_LANGUAGE__ = ${JSON.stringify(session.locale === "zh" ? "zh-CN" : "en")};</script>
+        window.__OPENCHAMBER_HOST_LANGUAGE__ = ${JSON.stringify(displayLanguage === "zh" ? "zh-CN" : "en")};</script>
         <script src="${base}_vos/bridge.js"></script>`));
     }
     if (req.method === "GET" && path === "_vos/api-operations") {
       if (!session) return html(res, bootstrap);
-      return html(res, apiApprovalPage(base, `${base}runtime/${session.record.account}/`, session.locale));
+      return renderSettingsPage(apiApprovalPage(base, `${base}runtime/${session.record.account}/`, displayLanguage));
     }
     if (req.method === "GET" && path === "_vos/bots") {
       if (!session) return html(res, bootstrap);
       const runtime = `${base}runtime/${session.record.account}/`;
-      return html(res, botPage(base, runtime, session.locale));
+      return renderSettingsPage(botPage(base, runtime, displayLanguage));
     }
     if (req.method === "GET" && path === "") {
       if (!session) return html(res, bootstrap);

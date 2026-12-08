@@ -54,18 +54,11 @@ for target in ("amd", "arm"):
     assert service["image"] == images[f"OPENCHAMBER_{target.upper()}_IMAGE"]
     assert "openchamber" in service["networks"]["vos_default"]["aliases"]
 routing = yaml.safe_load((root / "routers.yml").read_text())
-assert routing["router-type"] == "structured"
+assert routing["router-type"] == "flatten"
 routers = routing["routers"]
-assert len(routers) == 5
-page, guide, bot, operations, diagnostics = routers
-assert (guide["kind"], guide["id"], guide["embed"]) == ("page", "vos-guide", True)
-assert guide["iframe-src"] == "/app/com.ictrek.openchamber/_vos/help"
-assert (bot["kind"], bot["id"], bot["embed"]) == ("page", "im-bot", True)
-assert bot["iframe-src"] == "/app/com.ictrek.openchamber/_vos/bots"
-assert (operations["kind"], operations["id"], operations["embed"]) == ("page", "api-operations", True)
-assert operations["iframe-src"] == "/app/com.ictrek.openchamber/_vos/api-operations"
-assert (diagnostics["kind"], diagnostics["id"], diagnostics["embed"]) == ("page", "diagnostics", True)
-assert diagnostics["iframe-src"] == "/app/com.ictrek.openchamber/_vos/diagnostics"
+assert len(routers) == 1
+[page] = routers
+assert page["title"] == {"zh-CN": "openchamber", "en": "openchamber"}
 assert (page["kind"], page["id"]) == ("page", "openchamber")
 assert page["iframe-src"] == f"/app/com.ictrek.openchamber/?v={version}"
 assert page["entry-point"] is True and page["embed"] is True

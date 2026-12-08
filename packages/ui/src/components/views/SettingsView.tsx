@@ -53,6 +53,7 @@ import type { OpenChamberSection } from '@/components/sections/openchamber/types
 import { OpenChamberPage } from '@/components/sections/openchamber/OpenChamberPage';
 import { useOutboundProxyAvailability } from '@/hooks/useOutboundProxySetting';
 import { AboutSettings } from '@/components/sections/openchamber/AboutSettings';
+import { VosSettingsPage } from '@/components/sections/vos/VosSettingsPage';
 import { SettingsPageLayout } from '@/components/sections/shared/SettingsPageLayout';
 import { SettingsScrollbarTopClearanceContext } from '@/components/sections/shared/settingsScrollbarClearance';
 import {
@@ -68,6 +69,8 @@ import { McpIcon } from '@/components/icons/McpIcon';
 import { settingsPageTitleKey } from '@/lib/settings/pageTitle';
 import {
   SETTINGS_PAGE_METADATA,
+  SETTINGS_PAGE_ORDER,
+  SETTINGS_NAV_GROUP_ORDER,
   getSettingsNavIcon,
   getSettingsPageMeta,
   resolveSettingsSlug,
@@ -117,39 +120,6 @@ interface SettingsViewProps {
   registerBackHandler?: (handler: (() => boolean) | null) => void;
   initialMobileStage?: MobileStage;
 }
-
-const pageOrder: SettingsPageSlug[] = [
-  'general',
-  'appearance',
-  'chat',
-  'notifications',
-  'sessions',
-  'routing',
-  'shortcuts',
-  'voice',
-  'integrations',
-  'extensions',
-  'usage',
-  'about',
-  'projects',
-  'remote-instances',
-  'tunnel',
-  'git',
-  'isolated-spaces',
-  'providers',
-  'web-search',
-  'agents',
-  'behavior',
-  'commands',
-  'mcp',
-  'plugins',
-  'magic-prompts',
-  'snippets',
-  'skills.installed',
-  'skills.catalog',
-];
-
-const NAV_GROUP_ORDER = ['general', 'projects', 'opencode', 'content'] as const;
 
 function buildRuntimeContext(isDesktop: boolean, isMobile: boolean, routingAvailable: boolean, enterpriseMode: boolean, jevBlockedByEnterprise: boolean): SettingsRuntimeContext {
   const isVSCode = isVSCodeRuntime();
@@ -255,7 +225,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
   }, [runtimeCtx, isMobile, visiblePageSlugs]);
 
   const sortedFilteredPages = React.useMemo(() => {
-    const rank = new Map<SettingsPageSlug, number>(pageOrder.map((s, i) => [s, i]));
+    const rank = new Map<SettingsPageSlug, number>(SETTINGS_PAGE_ORDER.map((s, i) => [s, i]));
     return visiblePages
       .slice()
       .sort((a, b) => (rank.get(a.slug) ?? 999) - (rank.get(b.slug) ?? 999));
@@ -670,6 +640,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
         return <GitPage />;
       case 'integrations':
         return <IntegrationsPage />;
+      case 'im-bot':
+      case 'vos-guide':
+      case 'vos-api-operations':
+      case 'vos-diagnostics':
+        return <VosSettingsPage page={slug} />;
       case 'routing':
         return <RoutingPage />;
       case 'extensions':
@@ -920,7 +895,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
                 }
               }
 
-              const visibleGroups = NAV_GROUP_ORDER
+              const visibleGroups = SETTINGS_NAV_GROUP_ORDER
                 .map((group) => ({ group, pages: pagesByGroup.get(group) ?? [] }))
                 .filter((entry) => entry.pages.length > 0);
 

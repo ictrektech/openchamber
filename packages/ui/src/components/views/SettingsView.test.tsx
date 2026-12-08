@@ -32,6 +32,8 @@ mock.module('@/components/sections/plugins', () => ({ PluginsPage: () => null })
 
 import { I18nProvider } from '@/lib/i18n';
 import { useConfigStore } from '@/stores/useConfigStore';
+import { useUIStore } from '@/stores/useUIStore';
+import { getSettingsPageMeta } from '@/lib/settings/metadata';
 const { SettingsView } = await import('./SettingsView');
 
 describe('SettingsView voice search availability', () => {
@@ -115,6 +117,40 @@ describe('SettingsView voice search availability', () => {
       expect(input.value).toBe('endpoint path');
     });
   }
+
+  test('VOS workspace settings keep bots with OpenChamber and open VOS tools in settings', async () => {
+    const ui = useUIStore.getState();
+    const pageSlugs = ['im-bot', 'vos-guide', 'vos-api-operations', 'vos-diagnostics'] as const;
+    const settings = <I18nProvider><SettingsView visiblePageSlugs={[...pageSlugs]} /></I18nProvider>;
+    try {
+      await act(async () => root.render(settings));
+      expect(host.textContent).not.toContain('IM bot');
+
+      Object.assign(windowInstance, { __OPENCHAMBER_VOS_BASE__: '/app/com.ictrek.openchamber/' });
+      await act(async () => root.unmount());
+      const { createRoot } = await import('react-dom/client');
+      root = createRoot(host);
+      await act(async () => root.render(settings));
+      expect(getSettingsPageMeta('im-bot')?.group).toBe('general');
+      expect(getSettingsPageMeta('vos-diagnostics')?.group).toBe('vos');
+
+      for (const [title, path] of [
+        ['IM bot', 'bots'],
+        ['User and API guide', 'help'],
+        ['API operations', 'api-operations'],
+        ['Diagnostics and repair', 'diagnostics'],
+      ]) {
+        const button = Array.from(host.querySelectorAll('button')).find(item => item.textContent?.trim() === title);
+        if (!button) throw new Error(`Settings entry missing: ${title}`);
+        await act(async () => button.click());
+        const frame = host.querySelector('iframe');
+        expect(frame?.title).toBe(title);
+        expect(frame?.getAttribute('src')?.startsWith(`/app/com.ictrek.openchamber/_vos/${path}?embedded=1&`)).toBe(true);
+      }
+    } finally {
+      await act(async () => { useUIStore.setState({ settingsPage: ui.settingsPage }); });
+    }
+  });
 
   test('creating an MCP server from search uses automatic protocol negotiation', async () => {
     const { useMcpConfigStore } = await import('@/stores/useMcpConfigStore');
