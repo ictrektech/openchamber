@@ -15,6 +15,15 @@ test("settings are validated for each transport and disable clears its credentia
   assert.deepEqual(validateBotSettings({ enabled: false }, common, "telegram"), { enabled: false });
 });
 
+test("an expired WeChat replacement cannot silently keep the previous sender", () => {
+  const previous = { sender: "old-sender", token: "old-wechat-token", appId: "old-app" };
+  const input = { ...common, pairing: "expired" };
+  assert.equal(validateBotSettings(input, previous, "wechat"), undefined);
+  assert.equal(validateBotSettings(common, previous, "wechat").sender, previous.sender);
+  const paired = { sender: "new-sender", token: "new-wechat-token", appId: "new-app" };
+  assert.equal(validateBotSettings(input, previous, "wechat", paired).sender, paired.sender);
+});
+
 test("a bot keeps a selected thinking variant and uses the model default when cleared", () => {
   const before = { ...common, variant: "high" };
   assert.equal(validateBotSettings(before, {}, "telegram").variant, "high");

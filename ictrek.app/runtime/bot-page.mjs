@@ -1,3 +1,24 @@
+import { readFile } from "node:fs/promises";
+
+const channels = [
+  ["wechat", "wechat", "微信", "WeChat", "扫码绑定账号", "Link your account by QR code"],
+  ["feishu", "feishu", "飞书", "Feishu", "连接飞书自建应用", "Connect a Feishu app"],
+  ["lark", "feishu", "Lark", "Lark", "连接 Lark 自建应用", "Connect a Lark app"],
+  ["wecom", "wecom", "企业微信", "WeCom", "接入长连接智能机器人", "Connect a long-connection bot"],
+  ["dingtalk", "dingtalk", "钉钉", "DingTalk", "接入 Stream 机器人", "Connect a Stream bot"],
+  ["telegram", "telegram", "Telegram", "Telegram", "使用 BotFather 令牌", "Use a BotFather token"],
+  ["discord", "discord", "Discord", "Discord", "连接机器人与指定频道", "Connect a bot to a channel"],
+  ["slack", "slack", "Slack", "Slack", "连接 Slack 应用和会话", "Connect a Slack app and conversation"],
+  ["qq", "qq", "QQ", "QQ", "接入 QQ 开放平台私聊", "Connect QQ private messages"],
+];
+const icons = new Map(await Promise.all(
+  [...new Set(channels.map(([, icon]) => icon))].map(async icon => {
+    const bytes = await readFile(new URL(`./bot-icons/${icon}.png`, import.meta.url));
+    return [icon, `data:image/png;base64,${bytes.toString("base64")}`];
+  }),
+));
+const styles = await readFile(new URL("./bot-page.css", import.meta.url), "utf8");
+
 export function botPage(base, runtime, locale) {
   const chinese = locale === "zh";
   const labels = chinese ? {
@@ -12,6 +33,7 @@ export function botPage(base, runtime, locale) {
       dingtalk: "从钉钉机器人收到的 Stream 消息中复制 senderStaffId；该字段为空时使用 senderId。",
       qq: "从 QQ 机器人收到的私聊事件中复制 author.user_openid。",
     }, save: "保存", saved: "已保存", error: "保存失败",
+    browse: "消息平台", choose: "选择要配置的平台。", back: "返回平台", connection: "连接与访问权限", modelSettings: "回复模型", configLoading: "正在读取机器人配置…",
     hint: "机器人只处理指定发送者的文本，并在配置的会话中回复。Telegram 使用私聊。请为其他平台使用专用会话。已有凭据可留空，关闭机器人会清除凭据。",
   } : {
     title: "IM bot", enabled: "Enable bot", token: "Bot token or app secret", sender: "Allowed sender ID", channel: "Platform", chat: "Conversation ID", appId: "App ID", qr: "Get WeChat login QR code", verify: "Submit code", code: "Verification code", paired: "WeChat authorized. Save to enable the bot.", expired: "The QR code expired. Get a new code.",
@@ -25,40 +47,52 @@ export function botPage(base, runtime, locale) {
       dingtalk: "Copy senderStaffId from an incoming DingTalk Stream message. If it is empty, copy senderId.",
       qq: "Copy author.user_openid from a direct-message event received by the QQ bot.",
     }, save: "Save", saved: "Saved", error: "Could not save",
+    browse: "Messaging platforms", choose: "Choose a platform to configure.", back: "Back to platforms", connection: "Connection and access", modelSettings: "Reply model", configLoading: "Loading bot settings…",
     hint: "The bot answers text from the allowed sender in the configured conversation. Telegram uses private messages. Use a dedicated conversation on the other platforms. Leave the credential blank to keep it. Disabling a bot clears its credential.",
   };
   return `<!doctype html><html lang="${chinese ? "zh-CN" : "en"}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width"><title>${labels.title}</title>
-<style>
-html{color-scheme:light dark;font:16px/1.55 system-ui}body{max-width:32rem;margin:2.5rem auto;padding:0 1.25rem}
-label{display:block;margin:1rem 0}input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;padding:.4rem;font:inherit}
-small{display:block;margin-top:.3rem}p{overflow-wrap:anywhere}[hidden]{display:none}select{font:inherit;max-width:100%}.model-select{display:block;width:100%;padding:.4rem}img{display:block;width:12rem;height:12rem;margin-block:.5rem}button{padding:.45rem .9rem;font:inherit}output{display:inline-block;margin-inline-start:1rem}
-</style>
-<a href="${base}">OpenChamber</a><h1>${labels.title}</h1><p>${labels.hint}</p>
+<style>${styles}</style>
+<a href="${base}">OpenChamber</a><h1>${labels.title}</h1>
+<section id="platforms" aria-labelledby="platform-heading">
+<h2 id="platform-heading">${labels.browse}</h2><p class="description">${labels.choose}</p>
+<div class="channels">${channels.map(([id, icon, zh, en, zhNote, enNote]) => `
+<button type="button" class="channel" data-channel="${id}">
+<img src="${icons.get(icon)}" alt=""><span><strong>${chinese ? zh : en}</strong><small>${chinese ? zhNote : enNote}</small></span>
+</button>`).join("")}</div>
+</section>
+<section id="channel-settings" hidden>
+<button type="button" class="back" id="back">${labels.back}</button>
+<div class="detail-heading"><img id="channel-icon" alt=""><h2 id="channel-title" tabindex="-1"></h2></div>
 <form id="settings">
-<label>${labels.channel}<select name="channel">
-<option value="telegram">Telegram</option><option value="feishu">飞书</option><option value="lark">Lark</option>
-<option value="discord">Discord</option><option value="slack">Slack</option>
-<option value="wechat">微信 / WeChat</option><option value="wecom">企业微信 / WeCom</option>
-<option value="dingtalk">钉钉 / DingTalk</option><option value="qq">QQ</option>
-</select></label>
-<label><input name="enabled" type="checkbox"> ${labels.enabled}</label>
-<label id="token">${labels.token}<input name="token" type="password" autocomplete="new-password"></label>
-<section id="wechat-pairing" hidden>
+<fieldset class="settings-section" id="connection" disabled>
+<div class="section-heading"><h3>${labels.connection}</h3><label><input name="enabled" type="checkbox"> ${labels.enabled}</label></div>
+<p class="description">${labels.hint}</p>
+<div class="fields">
+<label id="token" class="field span-columns">${labels.token}<input name="token" type="password" autocomplete="new-password"></label>
+<section id="wechat-pairing" class="span-columns" hidden>
 <p id="wechat-account" aria-live="polite"></p>
-<button type="button" id="qr">${labels.qr}</button><img id="code-image" alt="WeChat QR" hidden>
-<div id="verify" hidden><label>${labels.code}<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
+<button type="button" id="qr">${labels.qr}</button><img id="code-image" alt="${labels.qr}" hidden>
+<div id="verify" hidden><label class="field">${labels.code}<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
 <button type="button" id="send-code">${labels.verify}</button></div>
 </section>
-<label id="sender">${labels.sender}<input name="sender" autocomplete="off" aria-describedby="sender-help"><small id="sender-help"></small></label>
-<label id="chat" hidden>${labels.chat}<input name="chat" autocomplete="off"></label>
-<label id="appId" hidden>${labels.appId}<input name="appId" autocomplete="off"></label>
-<label>${labels.provider}<select class="model-select" name="provider" disabled></select></label>
-<label>${labels.model}<select class="model-select" name="model" disabled></select></label>
-<label id="variant" hidden>${labels.variant}<select class="model-select" name="variant"></select></label>
-<p id="catalog-status" role="status"></p><button id="refresh" type="button">${labels.reload}</button>
-<button id="save" type="submit" disabled>${labels.save}</button><output aria-live="polite"></output>
+<label id="sender" class="field span-columns">${labels.sender}<input name="sender" autocomplete="off" aria-describedby="sender-help"><small id="sender-help"></small></label>
+<label id="chat" class="field" hidden>${labels.chat}<input name="chat" autocomplete="off"></label>
+<label id="appId" class="field" hidden>${labels.appId}<input name="appId" autocomplete="off"></label>
+</div>
+</fieldset>
+<fieldset class="settings-section" id="catalog" disabled>
+<div class="section-heading"><h3>${labels.modelSettings}</h3><button id="refresh" type="button">${labels.reload}</button></div>
+<p id="catalog-status" role="status"></p>
+<div class="fields">
+<label class="field">${labels.provider}<select name="provider" disabled></select></label>
+<label class="field">${labels.model}<select name="model" disabled></select></label>
+<label class="field" id="variant" hidden>${labels.variant}<select name="variant"></select></label>
+</div>
+</fieldset>
+<div class="toolbar form-footer"><button id="save" type="submit" disabled>${labels.save}</button><output role="status"></output></div>
 </form>
+</section>
 <script>window.__OPENCHAMBER_VOS_BASE__ = ${JSON.stringify(base)};</script>
 <script src="${base}_vos/bridge.js"></script>
 <script>
@@ -68,10 +102,17 @@ small{display:block;margin-top:.3rem}p{overflow-wrap:anywhere}[hidden]{display:n
   const settings = document.getElementById("settings");
   const field = name => settings.elements.namedItem(name);
   const button = document.getElementById("save");
+  const back = document.getElementById("back");
   const qrButton = document.getElementById("qr");
   const refresh = document.getElementById("refresh");
   const result = settings.querySelector("output");
   const text = ${JSON.stringify(labels)};
+  const platforms = document.getElementById("platforms");
+  const panel = document.getElementById("channel-settings");
+  const connection = document.getElementById("connection");
+  const modelFields = document.getElementById("catalog");
+  let channel = "";
+  let lastCard;
   let pairing;
   let pollingId;
   let boundSender;
@@ -87,8 +128,10 @@ small{display:block;margin-top:.3rem}p{overflow-wrap:anywhere}[hidden]{display:n
   const catalogStatus = document.getElementById("catalog-status");
 
   function updateSave() {
+    back.disabled = saving;
+    qrButton.disabled = !loaded || saving;
     button.disabled = !loaded || saving || (enabled.checked && (!modelSelect.value || modelSelect.selectedOptions[0]?.disabled || variantSelect.selectedOptions[0]?.disabled ||
-      (field("channel").value === "wechat" && !boundSender)));
+      (channel === "wechat" && !boundSender)));
   }
   function renderVariants(selected = "") {
     const model = catalog?.models.find(row => row.providerID === providerSelect.value && row.modelID === modelSelect.value);
@@ -179,19 +222,19 @@ small{display:block;margin-top:.3rem}p{overflow-wrap:anywhere}[hidden]{display:n
     qrImage.hidden = true;
     verification.hidden = true;
   }
-  const endpoint = () => route + "?channel=" + encodeURIComponent(field("channel").value);
+  const endpoint = () => route + "?channel=" + encodeURIComponent(channel);
   function showWeChatAccount(sender) {
     boundSender = sender;
     document.getElementById("wechat-account").textContent = sender ? text.bound + " · " + sender : text.unbound;
     updateSave();
   }
   async function load() {
-    const channel = field("channel").value;
     const version = ++configVersion;
     loaded = false;
     saving = false;
-    result.textContent = "";
-    qrButton.disabled = true;
+    connection.disabled = true;
+    modelFields.disabled = true;
+    result.textContent = text.configLoading;
     enabled.checked = false;
     for (const key of ["token", "sender", "chat", "appId"]) field(key).value = "";
     resetPairing();
@@ -212,18 +255,47 @@ small{display:block;margin-top:.3rem}p{overflow-wrap:anywhere}[hidden]{display:n
       for (const key of ["sender", "chat", "appId"]) field(key).value = config[key] ?? "";
       showWeChatAccount(config.sender);
       loaded = true;
+      connection.disabled = false;
+      modelFields.disabled = false;
+      result.textContent = "";
       renderProviders(config);
-      qrButton.disabled = false;
     } catch {
       if (version === configVersion) result.textContent = text.loadFailed;
     }
   }
-  openchamberVosReady.then(() => {
-    loadedSession = true;
-    void load();
-    void refreshCatalog();
-  }, () => { result.textContent = text.loadFailed; });
-  field("channel").addEventListener("change", () => { if (loadedSession) void load(); });
+  const session = openchamberVosReady.then(() => { loadedSession = true; }, () => {});
+  let catalogRequested = false;
+  for (const card of platforms.querySelectorAll("button[data-channel]")) {
+    card.addEventListener("click", async () => {
+      lastCard = card;
+      channel = card.dataset.channel;
+      platforms.hidden = true;
+      panel.hidden = false;
+      const title = document.getElementById("channel-title");
+      title.textContent = card.querySelector("strong").textContent;
+      document.getElementById("channel-icon").src = card.querySelector("img").src;
+      title.focus();
+      result.textContent = text.configLoading;
+      await session;
+      if (lastCard !== card || panel.hidden) return;
+      if (!loadedSession) {
+        result.textContent = text.loadFailed;
+        return;
+      }
+      void load();
+      if (!catalogRequested) {
+        catalogRequested = true;
+        void refreshCatalog();
+      }
+    });
+  }
+  back.addEventListener("click", () => {
+    configVersion += 1;
+    resetPairing();
+    panel.hidden = true;
+    platforms.hidden = false;
+    lastCard?.focus();
+  });
   providerSelect.addEventListener("change", () => renderModels());
   modelSelect.addEventListener("change", () => { renderVariants(); updateSave(); });
   enabled.addEventListener("change", updateSave);
@@ -284,15 +356,15 @@ small{display:block;margin-top:.3rem}p{overflow-wrap:anywhere}[hidden]{display:n
     saving = true;
     updateSave();
     try {
-      const payload = { enabled: field("enabled").checked, ...(field("channel").value === "wechat" ? { pairing } : {}) };
+      const payload = { enabled: field("enabled").checked, ...(channel === "wechat" ? { pairing } : {}) };
       for (const key of ["token", "sender", "chat", "appId", "provider", "model", "variant"]) payload[key] = field(key).value.trim();
       const response = await fetch(endpoint(), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       if (!response.ok) throw new Error(text.error);
       if (version !== configVersion) return;
       field("token").value = "";
-      if (!payload.enabled && field("channel").value === "wechat") {
+      if (channel === "wechat") {
         resetPairing();
-        showWeChatAccount();
+        if (!payload.enabled) showWeChatAccount();
       }
       result.textContent = text.saved;
     } catch {

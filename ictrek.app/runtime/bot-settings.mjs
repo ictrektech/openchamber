@@ -27,6 +27,7 @@ export async function hasEnabledBot(account) {
 export function validateBotSettings(input, previous, channel = "telegram", paired) {
   if (!input || !isObject(input) || !isBoolean(input.enabled)) return;
   if (!input.enabled) return { enabled: false };
+  if (channel === "wechat" && input.pairing !== undefined && !paired) return;
   const token = channel === "wechat" ? (paired?.token ?? previous.token) : input.token === "" ? previous.token : input.token;
   const sender = channel === "wechat" ? (paired?.sender ?? previous.sender) : input.sender;
   const appId = channel === "wechat" ? (paired?.appId ?? previous.appId) : input.appId;
