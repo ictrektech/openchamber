@@ -70,3 +70,30 @@ GET _vos/help?lang=zh-CN 或 ?lang=en 在应用内打开本文档。
 运行 vos-call GET /platform/v1000/openapi.json 查询当前 VOS 的接口。使用 /platform 加上 OpenAPI 中的 /v1000 路径。GET 和 HEAD 直接使用当前账号授权。需要 JSON 请求体的写操作返回 HTTP 202 和 id，打开应用抽屉「VOS API 操作」查看请求方法、目标和参数，确认或拒绝。使用 vos-call GET /platform/requests/<id> 查询结果。
 
 请求状态为 pending、running、declined、finished 或 failed。finished 的 status 为上游 HTTP 状态码，response 是 JSON 或文本响应。请求保留 10 分钟，写请求 JSON 上限 1 MiB，结果上限 8 MiB。文件操作使用相应应用的上传和下载入口。
+
+## 使用 Gitea 和 GARM
+
+在同一台 VOS 设备安装对应应用。在 OpenChamber 中可请助手查看仓库、排查 Actions 失败或查询 Runner 池。内置的 `vos-platform` 技能使用当前 VOS 账户。Gitea 按该账户的仓库权限处理请求。GARM 使用该账户的 VOS 令牌换取自身授权并检查角色。网关保管凭据，每次调用 GARM 时重新验证授权。
+
+- Gitea 示例：`vos-call GET /gitea/api/v1/user`、`vos-call GET '/gitea/api/v1/user/repos?page=1&limit=25'`。
+- GARM 示例：`vos-call GET /garm/api/v1/jobs`、`vos-call GET /garm/api/v1/pools`。
+- 修改议题或 Runner 池返回 HTTP 202、`id` 和 `state: pending`。在 VOS 应用抽屉打开「VOS API 操作」，确认方法、目标和 JSON 后执行或拒绝。用 `vos-call GET /platform/requests/REQUEST_ID` 查询结果。
+
+| 方法和 /gitea/api/v1 之后的路径 | 请求和响应 |
+| --- | --- |
+| GET /version、/user、/user/repos、/repos/search、/orgs/ORG/repos | 查询服务版本、当前用户、可见仓库或搜索仓库。`page`、`limit`、`q` 等查询字段由 Gitea 处理。 |
+| GET /repos/OWNER/REPO | 返回仓库信息。追加 `/branches`、`/commits`、`/contents/PATH`、`/releases`、`/issues` 或 `/pulls` 查询对应资源。可按名称、SHA 或编号读取单个资源。议题支持 `/comments`，PR 支持 `/files` 和 `/commits`。 |
+| GET /repos/OWNER/REPO/actions/... | 可读 `tasks`、`workflows`、`workflows/WORKFLOW_ID/runs`、`runs/RUN_ID`、`runs/RUN_ID/jobs`、`jobs/JOB_ID`、`jobs/JOB_ID/logs`。二进制日志可用 `--output` 保存。 |
+| POST /repos/OWNER/REPO/issues | JSON 必填 `title`，非空，上限 255 字符。可选 `body`，上限 65,536 字符。 |
+| PATCH /repos/OWNER/REPO/issues/NUMBER | JSON 至少提供 `title`、`body`、`state` 之一。长度限制同上。`state` 为 `open` 或 `closed`。 |
+| POST /repos/OWNER/REPO/issues/NUMBER/comments | JSON 必填非空 `body`，上限 65,536 字符。可使用 PR 对应的议题编号在 PR 会话中留言。 |
+
+| 方法和 /garm/api/v1 之后的路径 | 请求和响应 |
+| --- | --- |
+| GET /controller-info、/jobs | 查询 GARM 控制器或任务。 |
+| GET /pools、/pools/POOL_UUID、/pools/POOL_UUID/instances | 查询 Runner 池及池内实例。 |
+| GET /instances、/instances/INSTANCE_NAME | 查询 Runner 实例和状态。 |
+| GET /repositories、/organizations | 查询已登记的仓库或组织。可追加 UUID，再追加 `/pools` 或 `/instances` 查看关联资源。 |
+| PUT /pools/POOL_UUID | JSON 只接收必填布尔值 `enabled`。`{"enabled":false}` 暂停池，`{"enabled":true}` 启用池。确认后刷新池状态。 |
+
+读取请求返回上游状态和数据。GARM 的 JSON 响应会过滤凭据字段和供应商附加配置。HTTP 400 的 `invalid_forge_operation` 表示写操作字段无效。HTTP 401 表示身份不可用，403 表示账户权限不足，404 表示资源或路由不存在，502 表示服务不可用。确认流程的状态和限额参见「调用 VOS 平台 API」。

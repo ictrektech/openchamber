@@ -70,3 +70,30 @@ Errors return `error` and may include `detail`. For HTTP 400, correct the target
 Run vos-call GET /platform/v1000/openapi.json to inspect the installed VOS API. Prefix a /v1000 path from OpenAPI with /platform. GET and HEAD use the current account directly. Writes with JSON return HTTP 202 and an id. In the VOS App Drawer, open VOS API operations, review the request method, target and parameters, then run or decline the request. Use vos-call GET /platform/requests/<id> to read the result.
 
 A request can be pending, running, declined, finished or failed. A finished result includes the upstream HTTP status and the response as JSON or text. Requests expire after 10 minutes. The JSON request limit is 1 MiB and the result limit is 8 MiB. Use the corresponding app's upload and download routes to work with files.
+
+## Use Gitea and GARM
+
+Install the corresponding VOS app on the same device. In OpenChamber, ask for a repository overview, a failed Actions job, or a runner pool status. The bundled `vos-platform` skill uses the current VOS identity. Gitea applies the account's repository permissions. GARM exchanges that account's VOS token and applies its own roles. The gateway holds both credentials and renews the GARM authorization on each call.
+
+- Gitea examples: `vos-call GET /gitea/api/v1/user`, `vos-call GET '/gitea/api/v1/user/repos?page=1&limit=25'`.
+- GARM examples: `vos-call GET /garm/api/v1/jobs`, `vos-call GET /garm/api/v1/pools`.
+- Issue or runner changes return HTTP 202 with `id` and `state: pending`. Open **VOS API operations** in the VOS App Drawer, verify the method, target and JSON, then run or decline. Read the result with `vos-call GET /platform/requests/REQUEST_ID`.
+
+| Method and path after /gitea/api/v1 | Request and response |
+| --- | --- |
+| GET /version, /user, /user/repos, /repos/search, /orgs/ORG/repos | Reads the server version, current user, visible repositories or repository search. List and search query fields are passed to Gitea, such as `page`, `limit` and `q`. |
+| GET /repos/OWNER/REPO | Reads repository metadata. Append `/branches`, `/commits`, `/contents/PATH`, `/releases`, `/issues` or `/pulls` for the corresponding collection. Individual branches, commits, releases, issues and PRs can be selected by name, SHA or number as applicable. Issues expose `/comments`; PRs expose `/files` and `/commits`. |
+| GET /repos/OWNER/REPO/actions/... | Reads `tasks`, `workflows`, `workflows/WORKFLOW_ID/runs`, `runs/RUN_ID`, `runs/RUN_ID/jobs`, `jobs/JOB_ID` or `jobs/JOB_ID/logs`. Save binary logs with `--output`. |
+| POST /repos/OWNER/REPO/issues | JSON requires a nonblank `title` up to 255 characters. Optional `body` allows up to 65,536 characters. |
+| PATCH /repos/OWNER/REPO/issues/NUMBER | JSON requires at least one of `title`, `body`, `state`. The limits above apply. `state` accepts `open` or `closed`. |
+| POST /repos/OWNER/REPO/issues/NUMBER/comments | JSON requires nonblank `body` up to 65,536 characters. Use the issue number for comments on a pull request conversation. |
+
+| Method and path after /garm/api/v1 | Request and response |
+| --- | --- |
+| GET /controller-info, /jobs | Reads GARM controller information or jobs. |
+| GET /pools, /pools/POOL_UUID, /pools/POOL_UUID/instances | Reads runner pools or lists instances of a pool. |
+| GET /instances, /instances/INSTANCE_NAME | Reads runner instances and their state. |
+| GET /repositories, /organizations | Reads registered repositories or organizations. Append a UUID, then optionally `/pools` or `/instances` for associated resources. |
+| PUT /pools/POOL_UUID | JSON requires exactly one boolean field `enabled`. Use `{"enabled":false}` to pause a pool or `{"enabled":true}` to enable it. Refresh the pool after the approval completes. |
+
+Read requests return upstream status and data. GARM JSON omits credential and provider-extra-specification fields. HTTP 400 `invalid_forge_operation` indicates invalid write fields, HTTP 401 indicates missing identity, HTTP 403 means the account lacks permission, HTTP 404 indicates a missing resource or an unsupported route, and HTTP 502 indicates an unavailable service. Approval uses the request states and limits in **Call the VOS platform API**.

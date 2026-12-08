@@ -1,4 +1,5 @@
 import { isObject } from "./json-types.mjs";
+import { forgeBearer, forgeResponse } from "./forge-services.mjs";
 import { randomUUID } from "node:crypto";
 
 const methods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
@@ -63,7 +64,7 @@ export function apiResult(account, id) {
   return { state, status, response };
 }
 
-export async function proposeApiRequest(account, method, target, req) {
+export async function proposeApiRequest(account, method, target, req, forge) {
   prune();
   if (proposals.size >= 256 || apiRequests(account).length >= 12) return { status: 429, error: "api_request_limit" };
   if (req.headers["content-type"] && !req.headers["content-type"].startsWith("application/json")) {
@@ -82,9 +83,10 @@ export async function proposeApiRequest(account, method, target, req) {
   } catch {
     return { status: 400, error: "invalid_json" };
   }
+  if (forge && !forge.validate(input)) return { status: 400, error: "invalid_forge_operation" };
   const id = randomUUID();
   proposals.set(id, {
-    account, id, method, path: target.pathname + target.search, target, input,
+    account, id, method, path: target.pathname + target.search, target, input, service: forge?.service,
     state: "pending", expires: Date.now() + proposalLife,
   });
   return { status: 202, id, state: "pending" };
@@ -101,7 +103,13 @@ export async function decideApiRequest(account, id, approve, token) {
   }
   task.state = "running";
   try {
-    const headers = { authorization: `Bearer ${token}`, accept: "application/json" };
+    const credential = await forgeBearer(task.service, token);
+    if (!credential) {
+      task.status = 401;
+      task.state = "failed";
+      return { status: 200, state: task.state, upstreamStatus: task.status };
+    }
+    const headers = { authorization: `Bearer ${credential}`, accept: "application/json" };
     const hasBody = task.input !== undefined;
     if (hasBody) headers["content-type"] = "application/json";
     const response = await fetch(task.target, {
@@ -119,7 +127,7 @@ export async function decideApiRequest(account, id, approve, token) {
       }
     }
     const text = Buffer.concat(chunks).toString("utf8");
-    try { task.response = JSON.parse(text); }
+    try { task.response = forgeResponse(task.service, JSON.parse(text)); }
     catch { task.response = text; }
     const businessCode = task.response && isObject(task.response) ? task.response.code : undefined;
     task.state = response.ok && (businessCode === undefined || businessCode === 0) ? "finished" : "failed";

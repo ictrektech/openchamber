@@ -11,6 +11,7 @@ import { tenantLoopback } from "./addressing.mjs";
 import { listUsers, upsertUser } from "./users.mjs";
 import { accessTokenFor, expiryFromToken, forgetTokens, initTokenStore, rememberTokens } from "./vos-token-store.mjs";
 import { verifyVosToken } from "./vos-auth.mjs";
+import { forgeBearer, forgeResponse, resolveForge } from "./forge-services.mjs";
 import { resolveService } from "./service-routes.mjs";
 import { apiApprovalPage } from "./api-approval-page.mjs";
 import { apiRequests, apiResult, decideApiRequest, platformTarget, proposeApiRequest } from "./platform-api.mjs";
@@ -583,7 +584,16 @@ const capabilities = createServer(async (req, res) => {
       if (!payload.ok) return json(res, payload.status, { error: "scheduler_catalog_failed" });
       return json(res, 200, { data: schedulerModels(await payload.json()) });
     }
-    if (service) {
+    const forge = resolveForge(req.method, url);
+    if (forge) {
+      if (!forge.read) {
+        const { status, ...outcome } = await proposeApiRequest(runtime.record.account, req.method, forge.target, req, forge);
+        return json(res, status, outcome);
+      }
+      upstreamBearer = await forgeBearer(forge.service, token);
+      if (!upstreamBearer) return json(res, 401, { error: "forge_identity_unavailable" });
+      destination = forge.target.href;
+    } else if (service) {
       destination = service.destination;
       streamableMcp = service.mcp;
       if (service.name === "album" && url.pathname !== "/album/health") {
@@ -652,6 +662,9 @@ const capabilities = createServer(async (req, res) => {
                  req.headers["anthropic-beta"] ? { "anthropic-beta": req.headers["anthropic-beta"] } : undefined) },
                     carriesBody ? { body: req, duplex: "half" } : undefined,
                     { signal: streamableMcp ? abort.signal : AbortSignal.any([abort.signal, AbortSignal.timeout(300_000)]) }));
+    if (forge?.service === "garm" && response.headers.get("content-type")?.includes("json")) {
+      return json(res, response.status, forgeResponse(forge.service, await response.json()));
+    }
     const reply = {
       "content-type": response.headers.get("content-type") ?? "application/json", "cache-control": "no-store",
     };
