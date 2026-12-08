@@ -17,6 +17,7 @@
 
     <!-- Web app manifest (endpoint-first with data URL fallback) -->
     <script>
+      if (!window.__OPENCHAMBER_VOS_BASE__) {
       const baseUrl = location.origin;
       const defaultAppName = 'OpenChamber';
       const defaultShortName = 'OpenChamber';
@@ -367,6 +368,7 @@
       window.__OPENCHAMBER_UPDATE_PWA_MANIFEST__ = () => {
         refreshManifestFromStorage();
       };
+      }
     </script>
 
     <script>

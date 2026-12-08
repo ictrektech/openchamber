@@ -124,7 +124,7 @@ function readStoredLocale(): Locale | undefined {
 }
 
 export function writeStoredLocale(locale: Locale): void {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || readVosLocale()) {
     return;
   }
 
@@ -138,10 +138,42 @@ export function writeStoredLocale(locale: Locale): void {
 declare global {
   interface Window {
     __OPENCHAMBER_HOST_LANGUAGE__?: string;
+    __OPENCHAMBER_VOS_BASE__?: string;
+    __OPENCHAMBER_RUNTIME_KEY__?: string;
+  }
+}
+
+const vosLocaleKey = () => window.__OPENCHAMBER_VOS_BASE__ && window.__OPENCHAMBER_RUNTIME_KEY__
+  ? `${LOCALE_STORAGE_KEY}:${window.__OPENCHAMBER_RUNTIME_KEY__}`
+  : undefined;
+
+export function readVosLocale(): Locale | 'follow-vos' | undefined {
+  if (globalThis.window === undefined) return undefined;
+  const key = vosLocaleKey();
+  if (!key) return undefined;
+  try {
+    return supportedLocale(window.localStorage.getItem(key)) ?? 'follow-vos';
+  } catch {
+    return 'follow-vos';
+  }
+}
+
+export function writeVosLocale(locale: Locale | 'follow-vos'): void {
+  const key = vosLocaleKey();
+  if (!key) return;
+  try {
+    window.localStorage.setItem(key, locale);
+  } catch {
+    return;
   }
 }
 
 export function detectInitialLocale(): Locale {
+  const vosLocale = readVosLocale();
+  if (vosLocale) {
+    return vosLocale === 'follow-vos' ? normalizeLocale(window.__OPENCHAMBER_HOST_LANGUAGE__) : vosLocale;
+  }
+
   const stored = readStoredLocale();
   if (stored) {
     return stored;

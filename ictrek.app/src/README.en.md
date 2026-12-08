@@ -1,0 +1,72 @@
+# OpenChamber on VOS
+
+Open OpenChamber from the VOS App Drawer. It uses your current VOS account. Select a V-Scheduler model from the chat model menu or open the provider settings to connect a third-party provider with its own credentials and a supported preset.
+
+Your workspace and conversation data live in the app storage selected at installation. Projects can be managed in OpenChamber's project view, and files can be removed from the workspace file browser.
+
+## VOS services
+
+Use the vos-platform skill in an OpenCode session to discover VOS APIs and connect installed services. MCPHub tools appear as vos-mcphub. HybRAG and V-Office calls require the respective app and access for the current VOS account. A 401 means the session must be renewed. A 502 means the gateway could not complete the upstream request.
+
+## Language and IM bot
+
+In Settings → Appearance → Language select Follow VOS or a fixed language. The VOS preference is kept for this account in the browser.
+
+Open IM bot in the VOS app drawer. Select Telegram, Feishu, Lark, Discord, Slack, WeChat, WeCom, DingTalk or QQ. Enter the allowed sender and the provider and model IDs. V-Scheduler's Chat Completions provider ID is v-scheduler. The bot creates an OpenCode session for each accepted text message. Use a separate bot and a dedicated conversation. Disabling a bot removes its connection credentials.
+
+Telegram uses a token from BotFather and a numeric private-message sender ID. Remove any outgoing webhook before enabling polling. Feishu and Lark use the app ID, app secret, chat ID, and sender open ID. Grant access to message history and sending, and add the bot to the chat. Discord uses its bot token and numeric channel and sender IDs. Grant View Channel, Read Message History, and Send Messages, and enable Message Content where required. Slack uses an xoxb bot token, conversation ID, and member ID. Give the bot the matching history scope and chat:write, and add the bot to the conversation.
+
+For WeChat, generate the login QR code, scan in WeChat, then supply the verification code if prompted. The scanning account becomes the allowed sender. For WeCom, create a long-connection intelligent bot and enter its Bot ID, Secret and allowed user's userid. For DingTalk, enable Stream mode and enter the app Client ID, Client Secret and allowed sender's staff ID. WeCom and DingTalk can use a private chat or a specified dedicated conversation. QQ uses the app ID, app secret and allowed user's open ID, and responds to private messages.
+
+POST runtime/<account>/vos-bot/wechat/qr starts pairing and returns id and image. POST the pairing id beneath the same path to poll, optionally with a JSON code string. The state is pending, code-required, ready or expired. When ready, the response includes sender. Pass the id as pairing when saving the wechat channel. The app stores the resulting credentials for this VOS account.
+
+GET runtime/<account>/vos-bot returns enabled (boolean) plus sender, provider and model strings when configured. Select the channel with the channel query (telegram, feishu, lark, discord, slack, wechat, wecom, dingtalk, or qq; default telegram). PUT on the same path requires the session cookie, a same-origin Origin and a JSON body of up to 8 KiB. Supply enabled (boolean). When true, sender is a platform-specific sender ID, provider and model are the OpenCode identifiers and token is the bot token or app secret (empty keeps the saved credential). Supply chat for Feishu, Lark, Discord and Slack. WeCom and DingTalk accept an optional chat. Supply appId for Feishu, Lark, WeCom, DingTalk and QQ. For WeChat, use the pairing workflow to set the account and credential. When false, the gateway removes the saved bot connection. Success returns {"enabled":true} or {"enabled":false}. Invalid fields return 400 invalid_bot_settings. The account path is obtained from the authenticated application page.
+
+The session endpoint accepts an optional refresh_token string from the VOS OAuth2 bridge. It is used to renew the authorization of an enabled bot when the app is closed.
+
+The vos-platform skill also supports the account's V-Lens, Image Studio, PhotoCraft, AI Album, and V-Scheduler audio routes when those services are available. Invoke vos-call GET /platform/v1000/openapi.json to inspect the VOS platform API. Use --upload field=path and --field name=value for multipart uploads or --output path to save a response.
+
+## VOS session API
+
+The following paths are relative to /app/com.ictrek.openchamber/.
+
+GET _vos/health returns HTTP 200 with {"status":"ok"} when the gateway is running. No session is required.
+
+POST _vos/session accepts application/json with a required access_token string from the VOS iframe OAuth2 bridge. The optional numeric expires_in is in seconds, defaults to 900, and is clamped to 1–900. A same-origin Origin is required. A successful response contains same (boolean, whether the browser already had a session for the same subject) and expires_in (number). The browser receives a scoped HttpOnly session cookie.
+
+DELETE _vos/session ends the session and closes its connections. Send the same-origin Origin and the session cookie. It returns 204 even when the session was already gone.
+
+The JSON error field can be invalid_json, access_token_required, invalid_origin_or_content_type, request_too_large, vos_authentication_failed, vos_session_required, runtime_unavailable, or not_found. Invalid JSON or token input returns 400, rejected or expired authorization returns 401, an invalid origin or content type returns 403, input over 16 KiB returns 413, an unavailable upstream returns 502, and a startup or VOS outage returns 503. Reopen the app from VOS to renew the session.
+
+GET _vos/help?lang=en or ?lang=zh-CN opens this guide in the application.
+
+## VOS diagnostics and repair
+
+Open VOS diagnostics and repair from the VOS App Drawer. A system administrator can authorize diagnostics and inspect installed apps, application containers, logs, compute nodes, backends and inference deployments. Before restarting, stopping or removing a target, check its full ID in the preview and confirm. A diagnostics grant lasts 15 minutes and an operation preview lasts 60 seconds.
+
+In an OpenChamber conversation, a system administrator can enable VOS operations access, then ask the vos_diagnostics tool to inspect a target or propose a repair. The session grant lasts 30 minutes. Signing out, turning off VOS operations, or losing the role revokes access. A repair proposal requires confirmation in that conversation.
+
+The browser API lives at runtime/<account>/vos-ops/. Send the session cookie and X-VH-Ops: 1. POST authorize returns a grant and expiresIn. Send the grant in X-VH-Ops-Grant for subsequent panel operations. GET inventory returns apps, containers, published ports and unreferenced images. GET status, logs, app-logs and diagnose accept id or appId as applicable. POST preview accepts action and id. POST execute accepts confirmation and targetId. POST close revokes the grant. The operations use the corresponding v-harness request and result contracts.
+
+| Method and route | Inputs and result |
+| --- | --- |
+| GET nodes, issues, inventory | No query fields. Returns the node catalog and freshness, detected issues, or local apps, containers, published ports and image cleanup candidates. |
+| GET nodes/apps, nodes/diagnose | Optional `node`, default `local`. Returns installed app versions and state, or the node's inventory and diagnosis. |
+| GET backends, deployments | Backends accepts an optional `node` filter. Returns `source`, `available`, nullable `error`, `total`, `truncated` and the corresponding records. Backends also echoes `node`. An unavailable register returns `available: false`. |
+| GET status, diagnose, backend-diagnose | Required `id` is the app ID, full container ID, or backend ID respectively. Returns app version and workflow status, container state and recent error groups, or backend status and local runtime facts. |
+| GET logs, app-logs, backend-logs | Required `id` for a full container or backend ID, or `appId` for app logs. Returns `text`, `truncated`, `scanned`, `returned` and nullable timestamps `first`, `last`, `next`. App logs merge and label all stack members and return their names in `containers`. |
+| POST preview, execute | JSON preview `{"action":"restart","id":"com.example.app"}` returns `action`, `targetId`, `target`, `confirmation` and `expiresIn`. Execute takes the returned `confirmation` and exact `targetId`. A successful response reports acceptance and may return a `taskId`. Refresh the inventory or check app status to verify the result. |
+| GET or POST host-mode | Requires `sessionId` from the current conversation. POST accepts a JSON boolean `enabled`. Returns `available` and `enabled`. |
+| GET proposal, POST confirm-proposal | Requires the existing conversation's `sessionId`. The pending `proposal` is null or includes the target and confirmation. Send `confirmation`, boolean `approved`, and, when approving, either the exact `targetId` or exact ordered `targetIds`. Decline returns `{"cancelled":true}`. Proposals expire after 120 seconds. |
+
+Log filters are optional. `since` and `until` accept RFC 3339 or a relative duration with an `ms`, `s`, `m`, `h`, or `d` suffix. Use `after` with the previous UTC `next` cursor to request newer records. `after` and `since` are mutually exclusive. `pattern` is a case-insensitive regular expression up to 200 characters. `context` is 0–50 adjacent records, default 0. A scan returns at most 300 records.
+
+Panel actions are `restart`, `stop-container`, `remove-container`, `remove-image`, `backend-start`, `backend-stop`, `deployment-start`, `deployment-stop`, `node-rescan`, `node-drain`, `node-undrain`, and `node-revoke`. Conversation mode also supports `host-start`, `host-stop`, `host-restart`, and `host-remove` for eligible local containers.
+
+Errors return `error` and may include `detail`. For HTTP 400, correct the target, JSON, log filter or confirmation target. HTTP 401 requires signing in through VOS and HTTP 403 requires the administrator role and active authorization. HTTP 404 indicates a missing or nonlocal resource. For 409 `confirmation-unavailable`, `confirmation-pending`, `target-changed`, or `image-delete-conflict`, check the current inventory and review the proposed operation again. HTTP 429 means the grant or proposal limit has been reached. HTTP 502 means Docker, VOS, V-Scheduler or ModelInfer could not complete the request. Read operations use JSON over HTTPS or the scheme of the VOS portal and do not stream.
+
+## Call the VOS platform API
+
+Run vos-call GET /platform/v1000/openapi.json to inspect the installed VOS API. Prefix a /v1000 path from OpenAPI with /platform. GET and HEAD use the current account directly. Writes with JSON return HTTP 202 and an id. In the VOS App Drawer, open VOS API operations, review the request method, target and parameters, then run or decline the request. Use vos-call GET /platform/requests/<id> to read the result.
+
+A request can be pending, running, declined, finished or failed. A finished result includes the upstream HTTP status and the response as JSON or text. Requests expire after 10 minutes. The JSON request limit is 1 MiB and the result limit is 8 MiB. Use the corresponding app's upload and download routes to work with files.

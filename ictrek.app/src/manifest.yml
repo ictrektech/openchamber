@@ -1,0 +1,48 @@
+id: com.ictrek.openchamber
+name:
+  zh-CN: openchamber
+  en: openchamber
+description:
+  zh-CN: 支持 VOS 账户和 V-Scheduler 模型的 AI 编程工作台。
+  en: AI workspace with VOS accounts and V-Scheduler models.
+version: __APP_VERSION__
+author: ictrek
+category: [developer, ai]
+icon: icon.png
+arch: [amd64, arm64]
+platform:
+  version: '>=3.0.0'
+dependencies:
+  apps:
+    - id: com.ictrek.v-scheduler
+      version: latest
+      optional: true
+oauth2:
+  client:
+    id: com.ictrek.openchamber
+    redirect_uris: [https://app.vos-platform.internal/callback]
+    grant_types: [authorization_code, refresh_token]
+    response_types: [code]
+    scopes: [openid, profile, email]
+    pkce_required: true
+    token_endpoint_auth_method: none
+    access_token_ttl: 3600
+    refresh_token_ttl: 1209600
+require-profiles: true
+profiles:
+  - name: amd-cpu
+    title: {zh-CN: AMD64, en: AMD64}
+    description: {zh-CN: 适用于 AMD64 设备的 openchamber 服务, en: openchamber service for AMD64 devices}
+    caps: {arch: amd64}
+    conflicts: [arm-cpu]
+  - name: arm-cpu
+    title: {zh-CN: ARM64, en: ARM64}
+    description: {zh-CN: 适用于 ARM64 设备的 openchamber 服务, en: openchamber service for ARM64 devices}
+    caps: {arch: arm64}
+    conflicts: [amd-cpu]
+storage:
+  directories:
+    - path: data
+      uid: 0
+      gid: 0
+      mode: '0700'

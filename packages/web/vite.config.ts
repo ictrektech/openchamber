@@ -16,6 +16,13 @@ const packageJson = JSON.parse(readFileSync(path.resolve(__dirname, 'package.jso
 const pwaDevEnabled = process.env.OPENCHAMBER_DISABLE_PWA_DEV !== '1';
 const reactScanToggle = (process.env.VITE_ENABLE_REACT_SCAN ?? '').toLowerCase();
 const enableReactScan = reactScanToggle === '1' || reactScanToggle === 'true' || reactScanToggle === 'on' || reactScanToggle === 'yes';
+const vosBase = process.env.OPENCHAMBER_WEB_BASE;
+const webEntries = {
+  main: path.resolve(__dirname, 'index.html'),
+  mobile: path.resolve(__dirname, 'mobile.html'),
+  miniChat: path.resolve(__dirname, 'mini-chat.html'),
+};
+if (vosBase && vosBase !== '/') Object.assign(webEntries, { vosOps: path.resolve(__dirname, 'vos-ops.html') });
 const themeDirectory = path.resolve(__dirname, '../ui/src/lib/theme/themes');
 
 const reactBabel = { plugins: ['babel-plugin-react-compiler'] };
@@ -49,6 +56,7 @@ const themeJsonHmrPlugin = () => ({
 });
 
 export default defineConfig({
+  base: vosBase ?? '/',
   root: path.resolve(__dirname, '.'),
   cacheDir: process.env.OPENCHAMBER_VITE_CACHE_DIR || undefined,
   plugins: [
@@ -151,11 +159,7 @@ export default defineConfig({
     emptyOutDir: true,
     chunkSizeWarningLimit: 500,
     rollupOptions: {
-      input: {
-        main: path.resolve(__dirname, 'index.html'),
-        mobile: path.resolve(__dirname, 'mobile.html'),
-        miniChat: path.resolve(__dirname, 'mini-chat.html'),
-      },
+      input: webEntries,
       external: ['node:child_process', 'node:fs', 'node:path', 'node:url'],
       output: {
         manualChunks(id) {

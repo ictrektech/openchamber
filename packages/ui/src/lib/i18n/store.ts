@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import { captureRuntimeInstance } from '../runtime-switch';
 import { dict as enDict, type I18nKey } from './messages/en';
-import { DEFAULT_LOCALE, detectInitialLocale, type Locale, writeStoredLocale } from './runtime';
+import { DEFAULT_LOCALE, detectInitialLocale, type Locale, readVosLocale, writeStoredLocale } from './runtime';
 import { formatTemplate, type I18nParams } from './format';
 
 export type I18nDictionary = Record<I18nKey, string>;
@@ -158,6 +158,7 @@ export const useI18nStore = create<I18nState>()((set, get) => {
       void applyLocale(detectInitialLocale(), 'startup', () => selection === selectionRevision && profile === profileRevision);
     },
     applyProfileLocale: (locale) => {
+      if (readVosLocale()) return Promise.resolve(false);
       const isCurrent = captureRuntimeInstance();
       const request = ++latestProfileRequest;
       const revision = selectionRevision;
@@ -168,6 +169,11 @@ export const useI18nStore = create<I18nState>()((set, get) => {
 
 export function initializeLocale(): void {
   useI18nStore.getState().restoreLocale();
+  if (globalThis.window?.__OPENCHAMBER_VOS_BASE__) {
+    window.addEventListener('openchamber:vos-locale', () => {
+      if (readVosLocale() === 'follow-vos') useI18nStore.getState().restoreLocale();
+    });
+  }
 }
 
 export function formatMessage(dictionary: I18nDictionary, key: I18nKey, params?: I18nParams): string {

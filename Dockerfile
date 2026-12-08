@@ -3,6 +3,8 @@ FROM oven/bun:1.4.5 AS base
 WORKDIR /app
 
 FROM base AS deps
+ARG BUN_CONFIG_REGISTRY=https://registry.npmjs.org
+ENV BUN_CONFIG_REGISTRY=$BUN_CONFIG_REGISTRY
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY bun-patches ./bun-patches
@@ -14,14 +16,19 @@ COPY packages/mobile/package.json ./packages/mobile/
 COPY packages/sdk/package.json ./packages/sdk/
 RUN bun install --frozen-lockfile --ignore-scripts
 
-FROM deps AS builder
+FROM deps AS server-builder
 WORKDIR /app
 COPY . .
+ARG OPENCHAMBER_WEB_BASE=/
+ENV OPENCHAMBER_WEB_BASE=$OPENCHAMBER_WEB_BASE
 # The server imports @openchamber/sdk at runtime, and deps installed with
 # --ignore-scripts, so the root postinstall never built it. Build it here
 # so the runtime stage can copy the output.
 RUN bun run --cwd packages/sdk build
-RUN bun run build:web
+RUN bun run --cwd packages/web build:server
+
+FROM server-builder AS builder
+RUN cd packages/web && NODE_OPTIONS=--max-old-space-size=6144 ../../node_modules/.bin/vite build
 
 FROM node:26-slim AS node-runtime
 
@@ -78,6 +85,26 @@ COPY --from=builder /app/packages/sdk/package.json ./packages/sdk/package.json
 COPY --from=builder /app/packages/sdk/dist ./packages/sdk/dist
 COPY --from=builder /app/packages/web/build ./packages/web/build
 COPY --from=builder /app/packages/web/dist ./packages/web/dist
+
+FROM runtime AS vos
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+  curl iproute2 iptables nftables tini util-linux \
+  python3-docx python3-openpyxl python3-pypdf python3-venv \
+  python3-lxml python3-pil python3-typing-extensions python3-xlsxwriter \
+  && rm -rf /var/lib/apt/lists/* \
+  && python3 -m venv --system-site-packages /usr/local/office-python \
+  && /usr/local/office-python/bin/python -m pip install --no-cache-dir --no-deps python-pptx==1.0.2 \
+  && mv /home/openchamber /usr/local/lib/openchamber
+WORKDIR /usr/local/lib/openchamber
+COPY ictrek.app/runtime ./vos
+COPY ictrek.app/src/README.*.md ./vos/
+RUN mv vos/skills vos-skills \
+  && ln -s /usr/local/lib/openchamber/vos-skills/vos-platform/vos-call /usr/local/bin/vos-call
+EXPOSE 8080
+ENTRYPOINT ["/bin/bash", "/usr/local/lib/openchamber/vos/entrypoint.sh"]
+
+FROM runtime AS standalone
 
 EXPOSE 3000
 

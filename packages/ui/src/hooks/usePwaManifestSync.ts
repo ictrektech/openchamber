@@ -73,7 +73,7 @@ export const usePwaManifestSync = () => {
   const hasRecentShortcuts = recentShortcuts.length > 0;
 
   React.useEffect(() => {
-    if (typeof window === 'undefined' || !isWebRuntime()) {
+    if (typeof window === 'undefined' || window.__OPENCHAMBER_VOS_BASE__ || !isWebRuntime()) {
       return;
     }
 

@@ -25,7 +25,7 @@ import {
 import { useDeviceInfo } from '@/lib/device';
 import { usePwaDetection } from '@/hooks/usePwaDetection';
 import { loadDesktopSettings, updateDesktopSettings } from '@/lib/persistence';
-import { saveAppearanceLocale } from '@/lib/settings/appearanceLocale';
+import { AppearanceLanguageField } from './AppearanceLanguageField';
 import { CODE_FONT_OPTIONS, CUSTOM_FONT_ID, DEFAULT_MONO_FONT, DEFAULT_UI_FONT, UI_FONT_OPTIONS, UI_FONT_WEIGHT_OPTIONS, type MonoFontOption, type UiFontOption, type UiFontWeight } from '@/lib/fontOptions';
 import { useI18n } from '@/lib/i18n';
 import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
@@ -154,7 +154,7 @@ interface OpenChamberVisualSettingsProps {
 }
 
 export const OpenChamberVisualSettings: React.FC<OpenChamberVisualSettingsProps> = ({ visibleSettings }) => {
-    const { locale, locales, label, t } = useI18n();
+    const { t } = useI18n();
     const tUnsafe = React.useCallback((key: string) => t(key as Parameters<typeof t>[0]), [t]);
     const { isMobile } = useDeviceInfo();
     const { browserTab } = usePwaDetection();
@@ -196,12 +196,6 @@ export const OpenChamberVisualSettings: React.FC<OpenChamberVisualSettingsProps>
     const setDesktopWindowControlsPosition = useUIStore((state) => state.setDesktopWindowControlsPosition);
     const desktopWindowControlsStyle = useUIStore((state) => state.desktopWindowControlsStyle);
     const setDesktopWindowControlsStyle = useUIStore((state) => state.setDesktopWindowControlsStyle);
-
-    const handleLocaleChange = React.useCallback((value: string) => {
-        const next = locales.find((candidate) => candidate === value);
-        if (!next) return;
-        void saveAppearanceLocale(next);
-    }, [locales]);
 
     const handleWindowControlsPositionChange = React.useCallback((value: DesktopWindowControlsPosition) => {
         setDesktopWindowControlsPosition(value);
@@ -689,18 +683,7 @@ export const OpenChamberVisualSettings: React.FC<OpenChamberVisualSettingsProps>
                                 info={t('settings.appearance.language.description')}
                                 settingsItem="appearance.language"
                             >
-                                <Select value={locale} onValueChange={handleLocaleChange}>
-                                    <SelectTrigger aria-label={t('settings.appearance.language.select')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
-                                        <SelectValue>{label(locale)}</SelectValue>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {locales.map((availableLocale) => (
-                                            <SelectItem key={availableLocale} value={availableLocale}>
-                                                {label(availableLocale)}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <AppearanceLanguageField />
                             </SettingsStackedField>
 
                             {(shouldShow('timeFormat') || shouldShow('weekStart')) && (

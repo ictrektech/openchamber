@@ -1,0 +1,41 @@
+x-openchamber: &openchamber
+  init: true
+  cap_add: [SYS_ADMIN, NET_ADMIN]
+  security_opt: [seccomp:unconfined, apparmor:unconfined]
+  volumes:
+    - ${VOS_APP_STORAGE_PATH}/data:/data
+    - /var/run/docker.sock:/var/run/docker.sock
+  networks:
+    vos_default:
+      aliases: [openchamber]
+  labels:
+    - traefik.enable=true
+    - traefik.docker.network=vos_default
+    - traefik.http.routers.openchamber.entrypoints=web,web-internal
+    - 'traefik.http.routers.openchamber.rule=PathPrefix(`/app/com.ictrek.openchamber/`)'
+    - traefik.http.services.openchamber.loadbalancer.server.port=8080
+    - traefik.http.routers.openchamber.service=openchamber
+    - traefik.http.routers.openchamber-entry.entrypoints=web,web-internal
+    - 'traefik.http.routers.openchamber-entry.rule=(Path(`/app/com.ictrek.openchamber`) || Path(`/app/com.ictrek.openchamber/`)) && HeaderRegexp(`Sec-Fetch-Dest`, `^document$`)'
+    - traefik.http.routers.openchamber-entry.priority=1000
+    - traefik.http.routers.openchamber-entry.service=openchamber
+    - traefik.http.routers.openchamber-entry.middlewares=openchamber-entry
+    - 'traefik.http.middlewares.openchamber-entry.redirectregex.regex=^(https?://[^/]+)/app/com\.ictrek\.openchamber/?(?:\?.*)?$'
+    - 'traefik.http.middlewares.openchamber-entry.redirectregex.replacement=$${1}/#/app/app-drawer/com.ictrek.openchamber/openchamber'
+  healthcheck:
+    test: [CMD, curl, -fsS, 'http://127.0.0.1:8080/app/com.ictrek.openchamber/_vos/health']
+    interval: 30s
+    timeout: 5s
+    retries: 3
+services:
+  openchamber-amd:
+    <<: *openchamber
+    profiles: [amd-cpu]
+    image: ${OPENCHAMBER_AMD_IMAGE}
+  openchamber-arm:
+    <<: *openchamber
+    profiles: [arm-cpu]
+    image: ${OPENCHAMBER_ARM_IMAGE}
+networks:
+  vos_default:
+    external: true

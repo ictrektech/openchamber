@@ -1,0 +1,38 @@
+routers:
+  - id: openchamber
+    kind: page
+    title: {zh-CN: openchamber, en: openchamber}
+    icon: lucide:code-xml
+    order: 211
+    iframe-src: /app/com.ictrek.openchamber/?v=__APP_VERSION__
+    keep-alive: true
+    entry-point: true
+    embed: true
+  - id: vos-guide
+    kind: page
+    title: {zh-CN: VOS 使用与 API, en: VOS user and API guide}
+    icon: lucide:book-open
+    order: 212
+    iframe-src: /app/com.ictrek.openchamber/_vos/help
+    embed: true
+  - id: im-bot
+    kind: page
+    title: {zh-CN: IM 机器人, en: IM bot}
+    icon: lucide:bot
+    order: 213
+    iframe-src: /app/com.ictrek.openchamber/_vos/bots
+    embed: true
+  - id: api-operations
+    kind: page
+    title: {zh-CN: VOS API 操作, en: VOS API operations}
+    icon: lucide:clipboard-check
+    order: 214
+    iframe-src: /app/com.ictrek.openchamber/_vos/api-operations
+    embed: true
+  - id: diagnostics
+    kind: page
+    title: {zh-CN: VOS 诊断与修复, en: VOS diagnostics and repair}
+    icon: lucide:activity
+    order: 215
+    iframe-src: /app/com.ictrek.openchamber/_vos/diagnostics
+    embed: true

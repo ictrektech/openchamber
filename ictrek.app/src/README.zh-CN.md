@@ -1,0 +1,72 @@
+# OpenChamber on VOS
+
+从 VOS 应用抽屉打开 OpenChamber，应用使用当前 VOS 账户。可在对话的模型菜单选择 V-Scheduler 模型，也可在供应商设置里按预设添加第三方供应商及其凭据。
+
+工作区和会话数据保存在应用安装时选定的存储位置。通过项目页面管理项目，通过工作区文件浏览器清理文件。
+
+## VOS 服务
+
+在 OpenCode 会话中使用 vos-platform 技能查询 VOS API 或连接已安装的服务。MCPHub 工具显示为 vos-mcphub。调用 HybRAG 和 V-Office 需要安装相应应用，并为当前 VOS 账户授予访问权限。401 表示需要更新会话，502 表示网关未能完成上游请求。
+
+## 语言和 IM 机器人
+
+在「设置 → 外观 → 语言」选择「跟随 VOS」或固定语言。语言偏好按账户保存在当前浏览器中。
+
+从 VOS 应用抽屉打开「IM 机器人」。选择 Telegram、飞书、Lark、Discord、Slack、微信、企业微信、钉钉或 QQ，填写允许的发送者、供应商和模型 ID。V-Scheduler 的 Chat Completions 供应商 ID 为 v-scheduler。机器人会为每条接收的文本创建 OpenCode 会话。请使用专用机器人和会话。关闭机器人会清除该平台的连接凭据。
+
+Telegram 填写 BotFather 令牌和私聊发送者的数字 ID，启用前关闭已有的 webhook。飞书和 Lark 填写应用 ID、应用密钥、会话 ID 和发送者 open ID，为应用授予读取会话消息和发送消息的权限，再将机器人加入会话。Discord 填写机器人令牌、频道和发送者的数字 ID，允许查看频道、读取历史和发送消息，按需开启 Message Content。Slack 填写 xoxb 机器人令牌、会话 ID 和成员 ID，授予对应历史读取权限和 chat:write，再将机器人加入会话。
+
+微信通过二维码登录，并按页面提示提交验证码。扫码账户成为允许的发送者。企业微信使用长连接智能机器人，填写 Bot ID、Secret 和允许发消息的 userid。钉钉使用 Stream 模式，填写 Client ID、Client Secret 和发送者 staff ID。企业微信和钉钉可使用私聊或指定专用会话。QQ 填写应用 ID、应用密钥和允许的用户 open ID，支持私聊文本。
+
+POST runtime/<account>/vos-bot/wechat/qr 发起微信配对并返回 id 和 image。向同一路径追加配对 id 并发送 POST 可轮询状态，可选 JSON 字符串 code 传验证码。state 可为 pending、code-required、ready 或 expired。ready 时返回 sender。保存 wechat 渠道时通过 pairing 传配对 id，应用将凭据保存在当前 VOS 账户下。
+
+GET runtime/<account>/vos-bot 返回布尔值 enabled，已配置时还返回字符串 sender、provider 和 model。查询参数 channel 可为 telegram、feishu、lark、discord、slack、wechat、wecom、dingtalk 或 qq，默认 telegram。PUT 使用相同路径，须携带同源 Origin、会话 Cookie 和不超过 8 KiB 的 JSON 请求体。enabled 为布尔值，启用时，sender 填对应平台的发送者 ID，provider 和 model 填 OpenCode 标识，token 填机器人令牌或应用密钥（留空沿用已保存凭据）。飞书、Lark、Discord、Slack 需要 chat，企业微信和钉钉可选填 chat。飞书、Lark、企业微信、钉钉及 QQ 需要 appId。微信用扫码绑定设置账户和凭据。禁用时清除机器人连接。成功返回 {"enabled":true} 或 {"enabled":false}，字段无效返回 400 invalid_bot_settings。账户路径可从认证后的应用页面获取。
+
+会话接口接受来自 VOS OAuth2 桥接的可选字符串 refresh_token。启用的机器人可在关闭应用界面后用它刷新授权。
+
+vos-platform 技能还可按当前账户权限使用 V-Lens、Image Studio、PhotoCraft、AI 相册和 V-Scheduler 音频接口。用 vos-call GET /platform/v1000/openapi.json 查看 VOS 平台 API。multipart 上传使用 --upload field=path 和 --field name=value，保存响应使用 --output path。
+
+## VOS 会话 API
+
+以下路径相对于 /app/com.ictrek.openchamber/。
+
+GET _vos/health 无需会话，网关运行时返回 HTTP 200 和 {"status":"ok"}。
+
+POST _vos/session 接收 application/json。必填字符串 access_token 由 VOS iframe OAuth2 桥接获取。可选数字 expires_in 以秒为单位，默认 900，限制在 1–900。请求须携带同源 Origin。成功时返回 same（布尔值，表示浏览器是否已有相同主体的会话）和 expires_in（数字），并设置限定应用路径的 HttpOnly 会话 Cookie。
+
+DELETE _vos/session 结束会话并关闭连接。请求须携带同源 Origin 和会话 Cookie。会话已结束时仍返回 204。
+
+JSON 错误字段 error 的可能值为 invalid_json、access_token_required、invalid_origin_or_content_type、request_too_large、vos_authentication_failed、vos_session_required、runtime_unavailable 或 not_found。JSON 或令牌输入无效返回 400，认证被拒绝或会话过期返回 401，Origin 或内容类型无效返回 403，请求体超过 16 KiB 返回 413，上游不可用返回 502，启动或 VOS 服务异常返回 503。从 VOS 重新打开应用可刷新会话。
+
+GET _vos/help?lang=zh-CN 或 ?lang=en 在应用内打开本文档。
+
+## VOS 诊断与修复
+
+在 VOS 应用抽屉打开「VOS 诊断与修复」，系统管理员点击「授权诊断」。可查看已安装应用、应用容器和日志，诊断设备、后端和推理部署。执行重启、停止或清理前，核对预览中的完整目标 ID，再点击确认。授权有效期为 15 分钟，操作预览有效期为 60 秒。
+
+在 OpenChamber 对话中，系统管理员可开启「VOS 运维授权」并让 vos_diagnostics 工具查询状态、日志或提出修复。会话授权有效期为 30 分钟，退出登录、关闭授权或角色被撤销后失效。修复提议需在当前对话中核对并确认。
+
+浏览器 API 位于 runtime/<account>/vos-ops/。带会话 Cookie 和 X-VH-Ops: 1。POST authorize 获取 grant 和 expiresIn，其余运维面板请求通过 X-VH-Ops-Grant 发送 grant。GET inventory 查询应用、容器、发布端口和未引用镜像。GET status、logs、app-logs、diagnose 查询状态或诊断，分别使用 id 或 appId 查询参数。POST preview 接收 action 和 id，POST execute 接收 confirmation 和 targetId。POST close 撤销授权。具体对象和请求参数沿用同版本 v-harness 运维协议。
+
+| 方法和路由 | 参数和结果 |
+| --- | --- |
+| GET nodes、issues、inventory | 无查询参数。分别返回节点和数据时效、已发现的问题，或本机应用、容器、发布端口和可清理的镜像。 |
+| GET nodes/apps、nodes/diagnose | 可选 `node`，默认 `local`。返回节点上的应用版本和状态，或节点诊断结果。 |
+| GET backends、deployments | backends 可使用 `node` 筛选。返回 `source`、`available`、可空的 `error`、`total`、`truncated` 和对应列表。backends 同时返回 `node`。上游不可用时 `available` 为 false。 |
+| GET status、diagnose、backend-diagnose | 必填 `id` 分别为应用 ID、完整容器 ID、后端 ID。返回应用版本和任务状态、容器状态和近期错误分组，或后端状态和本机运行信息。 |
+| GET logs、app-logs、backend-logs | 容器和后端使用必填 `id`，应用使用必填 `appId`。返回 `text`、`truncated`、`scanned`、`returned` 和可空时间戳 `first`、`last`、`next`。应用日志汇集并标注各容器，`containers` 返回容器名。 |
+| POST preview、execute | 预览 JSON 示例 `{"action":"restart","id":"com.example.app"}`。返回 `action`、`targetId`、`target`、`confirmation`、`expiresIn`。执行提交返回的 `confirmation` 和完整 `targetId`。成功响应表示操作已受理，可能返回 `taskId`。刷新清单或查询状态确认结果。 |
+| GET 或 POST host-mode | 必须提供当前对话的 `sessionId`。POST 接收 JSON 布尔值 `enabled`。返回 `available` 和 `enabled`。 |
+| GET proposal、POST confirm-proposal | 必须提供已有对话的 `sessionId`。待确认的 `proposal` 包含目标和确认凭证，无提议时为 null。提交 `confirmation` 和布尔值 `approved`。同意时提供完整 `targetId` 或按预览顺序提供 `targetIds`。取消返回 `{"cancelled":true}`。提议有效期 120 秒。 |
+
+日志筛选参数均可省略。`since`、`until` 接收 RFC 3339 或带 `ms`、`s`、`m`、`h`、`d` 后缀的时长。使用上次返回的 UTC `next` 作为 `after` 可查询更新记录。`after` 与 `since` 互斥。`pattern` 是最多 200 字符、忽略大小写的正则。`context` 为 0–50 条上下文，默认 0。每次最多返回 300 条记录。
+
+面板操作值为 `restart`、`stop-container`、`remove-container`、`remove-image`、`backend-start`、`backend-stop`、`deployment-start`、`deployment-stop`、`node-rescan`、`node-drain`、`node-undrain`、`node-revoke`。聊天中的运维授权还可对符合条件的本机容器使用 `host-start`、`host-stop`、`host-restart`、`host-remove`。
+
+错误响应包含 `error`，可能包含 `detail`。HTTP 400 时检查目标、JSON、日志筛选或确认目标。HTTP 401 时重新从 VOS 登录。HTTP 403 时检查管理员角色和授权。HTTP 404 表示目标不存在或位于其他节点。HTTP 409 的 `confirmation-unavailable`、`confirmation-pending`、`target-changed`、`image-delete-conflict` 表示需要核对清单和当前提议。HTTP 429 表示授权或提议超过上限。HTTP 502 表示 Docker、VOS、V-Scheduler 或 ModelInfer 未能完成请求。使用与 VOS 门户相同的协议，请求返回 JSON，不使用流式响应。
+
+## 调用 VOS 平台 API
+
+运行 vos-call GET /platform/v1000/openapi.json 查询当前 VOS 的接口。使用 /platform 加上 OpenAPI 中的 /v1000 路径。GET 和 HEAD 直接使用当前账号授权。需要 JSON 请求体的写操作返回 HTTP 202 和 id，打开应用抽屉「VOS API 操作」查看请求方法、目标和参数，确认或拒绝。使用 vos-call GET /platform/requests/<id> 查询结果。
+
+请求状态为 pending、running、declined、finished 或 failed。finished 的 status 为上游 HTTP 状态码，response 是 JSON 或文本响应。请求保留 10 分钟，写请求 JSON 上限 1 MiB，结果上限 8 MiB。文件操作使用相应应用的上传和下载入口。

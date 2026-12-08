@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { createConfiguredWebAPIs, getDesktopRelayRestoreReady } from './runtimeConfig';
 import { registerSW } from 'virtual:pwa-register';
 
@@ -12,6 +14,7 @@ declare global {
   interface Window {
     __OPENCHAMBER_RUNTIME_APIS__?: RuntimeAPIs;
     __OPENCHAMBER_SURFACE__?: HostedSurface;
+    openchamberVosReady?: Promise<void>;
   }
 }
 
@@ -83,6 +86,7 @@ const unregisterDevelopmentServiceWorkers = (): void => {
 };
 
 const start = async (): Promise<void> => {
+  await window.openchamberVosReady;
   window.__OPENCHAMBER_RUNTIME_APIS__ = createConfiguredWebAPIs();
 
 
@@ -101,6 +105,12 @@ const start = async (): Promise<void> => {
 
 
   await importAtStartup(() => import('@openchamber/ui/main'));
+  if (window.__OPENCHAMBER_VOS_BASE__) {
+    const { ConversationOperations } = await importAtStartup(() => import('./vos-ops-overlay'));
+    const container = document.createElement('div');
+    document.body.append(container);
+    createRoot(container).render(createElement(ConversationOperations));
+  }
 };
 
 startApp(start);
@@ -111,8 +121,7 @@ if (import.meta.hot) {
   });
 }
 
-if (import.meta.env.PROD) {
-  registerPwaServiceWorker();
-} else {
-  unregisterDevelopmentServiceWorkers();
+if (!window.openchamberVosReady) {
+  if (import.meta.env.PROD) registerPwaServiceWorker();
+  else unregisterDevelopmentServiceWorkers();
 }

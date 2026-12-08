@@ -200,3 +200,7 @@ Special thanks to:
 ## License
 
 MIT
+
+## VOS
+
+See [VOS installation and release](ictrek.app/README.md) and the [English](ictrek.app/src/README.en.md) or [Chinese](ictrek.app/src/README.zh-CN.md) user/API guide.

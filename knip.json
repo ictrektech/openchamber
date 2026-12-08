@@ -44,6 +44,7 @@
         "scripts/register-server-sources.mjs",
         "scripts/smoke-server-build.mjs",
         "src/mobile-main.tsx",
+        "src/vos-ops.tsx",
         "src/mini-chat-main.tsx",
         "src/main.tsx",
         "src/sw.ts",

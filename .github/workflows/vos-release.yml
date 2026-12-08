@@ -1,0 +1,85 @@
+name: Release openchamber for VOS
+
+on:
+  push:
+    tags: ['vos-openchamber-v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: openchamber-vos-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Prepare version and credentials
+        env:
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#vos-openchamber-v}"
+          [[ "$version" == "$(cat ictrek.app/VERSION)" ]]
+          echo "PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
+          python3 -m pip install --quiet PyYAML
+          umask 077
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          payload = {field.lower(): os.environ[field] for field in ("FEISHU_APP_ID", "FEISHU_APP_SECRET")}
+          if not all(payload.values()):
+              raise SystemExit("Feishu release secrets are missing")
+          (Path.home() / ".feishu.components.json").write_text(json.dumps(payload))
+          PY
+      - name: Connect to the VOS App Store
+        env:
+          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
+          APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
+        run: bash ictrek.app/scripts/appstore_tunnel.sh open
+      - name: Build and validate pull package
+        run: ./ictrek.app/scripts/package.sh
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$PACKAGE_VERSION"
+          artifact="ictrek.app/dist/openchamber_${PACKAGE_VERSION}_pull.tar"
+          if git rev-parse --verify -q "refs/tags/$tag" >/dev/null; then
+            [[ "$(git rev-list -n 1 "$tag")" == "$GITHUB_SHA" ]]
+          else
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$artifact" --clobber
+            exit
+          fi
+          export tag
+          previous="$(gh release list --limit 100 --json tagName --jq '[.[].tagName | select(. != env.tag and test("^v[0-9]+\\.[0-9]+\\.[0-9]+-vos\\.[0-9]+$"))][0] // ""')"
+          if [[ -n "$previous" ]]; then
+            {
+              echo "Changes since $previous:"
+              git log --no-merges --pretty='- %s (%h)' "$previous..$GITHUB_SHA"
+            } > release-notes.md
+          else
+            echo 'Initial VOS package release.' > release-notes.md
+          fi
+          gh release create "$tag" "$artifact" --verify-tag --latest --title "$tag" --notes-file release-notes.md
+      - name: Publish to the stable VOS channel
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 300 -F "package=@ictrek.app/dist/openchamber_${PACKAGE_VERSION}_pull.tar" \
+            -F force=true -F channel=stable http://127.0.0.1:18899/api/appstore/apps |
+            python3 -c 'import json,sys; p=json.load(sys.stdin); d=p.get("data") or {}; sys.exit(0 if p.get("code")==0 and d.get("channel")=="stable" and d.get("version")==sys.argv[1] else "VOS App Store did not confirm the stable release")' "$PACKAGE_VERSION"
+      - name: Close VOS App Store connection
+        if: always()
+        env:
+          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
+        run: bash ictrek.app/scripts/appstore_tunnel.sh close
