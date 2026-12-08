@@ -1,4 +1,4 @@
-import { isString } from "./json-types.mjs";
+import { isString } from "../../json-types.mjs";
 const routes = [
   "inventory", "status", "logs", "app-logs", "diagnose", "nodes", "nodes/apps",
   "nodes/diagnose", "backends", "backend-diagnose", "backend-logs", "deployments",
@@ -11,6 +11,7 @@ export default {
     await context.tool.transform(tools => {
       tools.add({
         name: "vos_diagnostics",
+        options: { codemode: false },
         description: "Read VOS diagnostics or propose a repair for browser confirmation. Enable VOS operations access in this OpenChamber conversation first.",
         input: {
           type: "object",

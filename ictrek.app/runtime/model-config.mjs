@@ -75,7 +75,7 @@ async function update(initial = false) {
     }
   }
   next = applyEdits(next, modify(next, ["mcp", "servers", "vos-mcphub"], mcp.servers["vos-mcphub"], edits));
-  const opsPlugin = "/usr/local/lib/openchamber/vos/diagnostics-plugin.mjs";
+  const opsPlugin = "/usr/local/lib/openchamber/vos/plugins/vos-diagnostics";
   const plugins = Array.isArray(config.plugins) ? config.plugins : [];
   if (!plugins.includes(opsPlugin)) {
     next = applyEdits(next, modify(next, ["plugins"], [...plugins, opsPlugin], edits));
