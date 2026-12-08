@@ -108,7 +108,7 @@ const dingtalk = connectionAdapter({
     const message = JSON.parse(frame.data);
     if (settings.chat ? settings.chat !== message.conversationId : message.conversationType !== "1") return;
     return {
-      cursor: message.msgId, sender: message.senderStaffId ?? message.senderId,
+      cursor: message.msgId, sender: message.senderStaffId || message.senderId,
       text: message.text?.content, chat: message.sessionWebhook,
     };
   },

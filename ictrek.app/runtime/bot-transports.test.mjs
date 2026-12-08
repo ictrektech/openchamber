@@ -15,6 +15,14 @@ test("settings are validated for each transport and disable clears its credentia
   assert.deepEqual(validateBotSettings({ enabled: false }, common, "telegram"), { enabled: false });
 });
 
+test("a bot keeps a selected thinking variant and uses the model default when cleared", () => {
+  const before = { ...common, variant: "high" };
+  assert.equal(validateBotSettings(before, {}, "telegram").variant, "high");
+  assert.equal(validateBotSettings({ ...before, variant: "" }, before, "telegram").variant, undefined);
+  assert.equal(validateBotSettings({ ...before, variant: null }, before, "telegram"), undefined);
+  assert.equal(validateBotSettings({ ...before, variant: "high/other" }, before, "telegram"), undefined);
+});
+
 test("IM adapters normalize inbound text and send a reply", async t => {
   const calls = [];
   const expected = {
@@ -110,7 +118,7 @@ test("DingTalk, WeCom and QQ use the inbound conversation or message for replies
     const ding = socketBots.dingtalk;
     await ding.read(settings);
     connections[0].frame({ type: "CALLBACK", headers: { topic: "/v1.0/im/bot/messages/get", messageId: "ack" },
-      data: JSON.stringify({ msgId: "msg", senderStaffId: "sender", conversationType: "1",
+      data: JSON.stringify({ msgId: "msg", senderStaffId: "", senderId: "sender", conversationType: "1",
         text: { content: "DingTalk" }, sessionWebhook: "https://oapi.dingtalk.com/robot/sendBySession?test=1" }) });
     const [dingMessage] = await ding.read(settings);
     assert.equal(connections[0].sent[0].headers.messageId, "ack");

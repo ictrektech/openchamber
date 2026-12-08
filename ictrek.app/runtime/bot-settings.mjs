@@ -50,7 +50,9 @@ export function validateBotSettings(input, previous, channel = "telegram", paire
   if (appPattern && (!isString(appId) || !appPattern.test(appId))) return;
   if (!isString(input.provider) || !/^[\w.-]{1,80}$/.test(input.provider)) return;
   if (!isString(input.model) || input.model.length < 1 || input.model.length > 256) return;
+  if (input.variant !== undefined && (!isString(input.variant) || !/^[\w.-]{0,80}$/.test(input.variant))) return;
   return Object.assign({ enabled: true, token, sender, provider: input.provider, model: input.model },
+           input.variant ? { variant: input.variant } : undefined,
            (identifiers.chat || identifiers.optionalChat) && input.chat ? { chat: input.chat } : undefined,
            appPattern ? { appId } : undefined,
            channel === "wechat" ? { origin: paired?.origin ?? previous.origin } : undefined);

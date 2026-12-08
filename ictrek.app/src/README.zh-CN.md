@@ -4,6 +4,8 @@
 
 工作区和会话数据保存在应用安装时选定的存储位置。通过项目页面管理项目，通过工作区文件浏览器清理文件。
 
+在工作区点击模型旁的「思考」，也可打开模型列表后点击对应模型行的「思考」。选定档位后，下一条消息使用该档位。「默认」使用模型或智能体的默认设置。档位由所选模型提供。工作区沿用 OpenCode 的模型引用（providerID、id 和可选的 variant）。
+
 ## VOS 服务
 
 在 OpenCode 会话中使用 vos-platform 技能查询 VOS API 或连接已安装的服务。MCPHub 工具显示为 vos-mcphub。调用 HybRAG 和 V-Office 需要安装相应应用，并为当前 VOS 账户授予访问权限。401 表示需要更新会话，502 表示网关未能完成上游请求。
@@ -12,7 +14,7 @@
 
 在「设置 → 外观 → 语言」选择「跟随 VOS」或固定语言。语言偏好按账户保存在当前浏览器中。
 
-在应用抽屉的「openchamber」分组内打开「IM 机器人」。选择 Telegram、飞书、Lark、Discord、Slack、微信、企业微信、钉钉或 QQ，填写允许的发送者、供应商和模型 ID。V-Scheduler 的 Chat Completions 供应商 ID 为 v-scheduler。机器人会为每条接收的文本创建 OpenCode 会话。请使用专用机器人和会话。关闭机器人会清除该平台的连接凭据。
+在应用抽屉的「openchamber」分组内打开「IM 机器人」。选择 Telegram、飞书、Lark、Discord、Slack、微信、企业微信、钉钉或 QQ，从下拉列表选择当前 VOS 账户可用的对话模型供应商和模型。有思考档位的模型可以选择「思考级别」，也可保留「默认」。在工作区连接第三方供应商后，点击「刷新模型列表」。微信扫码后自动绑定允许的发送者。其他平台请按「允许的发送者 ID」下方提示取得对应平台 ID。机器人会为每条接收的文本创建 OpenCode 会话。请使用专用机器人和会话。关闭机器人会清除该平台的连接凭据。
 
 Telegram 填写 BotFather 令牌和私聊发送者的数字 ID，启用前关闭已有的 webhook。飞书和 Lark 填写应用 ID、应用密钥、会话 ID 和发送者 open ID，为应用授予读取会话消息和发送消息的权限，再将机器人加入会话。Discord 填写机器人令牌、频道和发送者的数字 ID，允许查看频道、读取历史和发送消息，按需开启 Message Content。Slack 填写 xoxb 机器人令牌、会话 ID 和成员 ID，授予对应历史读取权限和 chat:write，再将机器人加入会话。
 
@@ -20,7 +22,7 @@ Telegram 填写 BotFather 令牌和私聊发送者的数字 ID，启用前关闭
 
 POST runtime/<account>/vos-bot/wechat/qr 发起微信配对并返回 id 和 image。向同一路径追加配对 id 并发送 POST 可轮询状态，可选 JSON 字符串 code 传验证码。state 可为 pending、code-required、ready 或 expired。ready 时返回 sender。保存 wechat 渠道时通过 pairing 传配对 id，应用将凭据保存在当前 VOS 账户下。
 
-GET runtime/<account>/vos-bot 返回布尔值 enabled，已配置时还返回字符串 sender、provider 和 model。查询参数 channel 可为 telegram、feishu、lark、discord、slack、wechat、wecom、dingtalk 或 qq，默认 telegram。PUT 使用相同路径，须携带同源 Origin、会话 Cookie 和不超过 8 KiB 的 JSON 请求体。enabled 为布尔值，启用时，sender 填对应平台的发送者 ID，provider 和 model 填 OpenCode 标识，token 填机器人令牌或应用密钥（留空沿用已保存凭据）。飞书、Lark、Discord、Slack 需要 chat，企业微信和钉钉可选填 chat。飞书、Lark、企业微信、钉钉及 QQ 需要 appId。微信用扫码绑定设置账户和凭据。禁用时清除机器人连接。成功返回 {"enabled":true} 或 {"enabled":false}，字段无效返回 400 invalid_bot_settings。账户路径可从认证后的应用页面获取。
+GET runtime/<account>/vos-bot 返回布尔值 enabled，还会返回已配置的 sender、chat、appId、provider、model 和 variant（均为字符串）。查询参数 channel 可为 telegram、feishu、lark、discord、slack、wechat、wecom、dingtalk 或 qq，默认 telegram。PUT 使用相同路径，须携带同源 Origin、会话 Cookie 和不超过 8 KiB 的 JSON 请求体。enabled 为布尔值，启用时，sender 填对应平台的发送者 ID，provider 和 model 填 OpenCode 标识。variant 可选，填写模型的 OpenCode 档位 ID（1–80 个 ASCII 字母、数字、下划线、点或连字符）。省略或传空字符串使用默认档位。token 填机器人令牌或应用密钥（留空沿用已保存凭据）。飞书、Lark、Discord、Slack 需要 chat，企业微信和钉钉可选填 chat。飞书、Lark、企业微信、钉钉及 QQ 需要 appId。微信用扫码绑定设置账户和凭据。禁用时清除机器人连接。成功返回 {"enabled":true} 或 {"enabled":false}，字段无效返回 400 invalid_bot_settings。账户路径可从认证后的应用页面获取。
 
 会话接口接受来自 VOS OAuth2 桥接的可选字符串 refresh_token。启用的机器人可在关闭应用界面后用它刷新授权。
 

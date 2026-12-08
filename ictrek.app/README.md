@@ -6,6 +6,8 @@ On native AMD64 and ARM64 test builders, sync this checkout and run `build_image
 
 The VOS App Store and App Drawer use the high-contrast OpenChamber desktop icon.
 
+Workspace and IM bot settings use the current account’s model catalog and model-specific thinking levels. The IM bot page links the WeChat sender by QR code and gives platform-specific instructions for sender IDs.
+
 See the [English](src/README.en.md) or [Chinese](src/README.zh-CN.md) user and API guide.
 
 The bundled vos-platform skill uses the current VOS identity for same-device [Gitea and GARM](src/README.en.md#use-gitea-and-garm). Repository issue changes and runner pool switches use the in-app VOS API approval flow. Gitea and GARM are discovered through their standard Docker aliases.

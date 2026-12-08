@@ -465,6 +465,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
     const activeMobilePanel = usingExternalMobilePanel ? mobilePanel : localMobilePanel;
     const setActiveMobilePanel = usingExternalMobilePanel ? onMobilePanelChange : setLocalMobilePanel;
     const [mobileTooltipOpen, setMobileTooltipOpen] = React.useState<'model' | 'agent' | null>(null);
+    const [thinkingEntry, setThinkingEntry] = React.useState<ModelPickerEntry | null>(null);
     const [mobileModelQuery, setMobileModelQuery] = React.useState('');
     const [mobileDetailsEntry, setMobileDetailsEntry] = React.useState<ModelPickerEntry | null>(null);
     const manualVariantSelectionRef = React.useRef(false);
@@ -1278,15 +1279,6 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
         selection,
     ]);
 
-    const handleVariantSelect = React.useCallback((variant: string | undefined) => {
-        if (currentProviderId && currentModelId) {
-            commitVariantSelectionForModel(currentProviderId, currentModelId, variant ?? null);
-            rememberVariantForModel(currentProviderId, currentModelId, variant ?? null);
-            const pickedSessionId = selection ? controlledSessionId : currentSessionId;
-            if (pickedSessionId) useSelectionStore.getState().pickSessionModel(pickedSessionId, currentProviderId, currentModelId);
-        }
-    }, [commitVariantSelectionForModel, controlledSessionId, currentModelId, currentProviderId, currentSessionId, rememberVariantForModel, selection]);
-
     const handleAgentChange = React.useCallback((agentName: string, options?: { closeModelSelector?: boolean }) => {
         if (selection) {
             if (!controlledSessionId) return;
@@ -1792,11 +1784,16 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
         );
     };
 
-    const renderMobileVariantPanel = () => {
-        if (!isCompact) return null;
+    const openThinkingPanel = (entry: ModelPickerEntry | null) => {
+        setThinkingEntry(entry);
+        setAgentMenuOpen(false);
+        setActiveMobilePanel('variant');
+    };
 
-        const targetProviderId = currentProviderId;
-        const targetModelId = currentModelId;
+    const renderVariantPanel = () => {
+        const target = isCompact ? null : thinkingEntry;
+        const targetProviderId = target?.providerID ?? currentProviderId;
+        const targetModelId = target?.modelID ?? currentModelId;
         if (!targetProviderId || !targetModelId) return null;
 
         const targetVariants = getModelVariantOptions(targetProviderId, targetModelId);
@@ -1814,6 +1811,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
             rememberVariantForModel(targetProviderId, targetModelId, variant ?? null);
             const pickedSessionId = selection ? controlledSessionId : currentSessionId;
             if (pickedSessionId) useSelectionStore.getState().pickSessionModel(pickedSessionId, targetProviderId, targetModelId);
+            setThinkingEntry(null);
             closeMobilePanel();
             requestAnimationFrame(focusColumnInput);
         };
@@ -1821,7 +1819,10 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
         return (
             <MobileOverlayPanel
                 open={activeMobilePanel === 'variant'}
-                onClose={closeMobilePanel}
+                onClose={() => {
+                    setThinkingEntry(null);
+                    closeMobilePanel();
+                }}
                 title={t('chat.modelControls.thinking')}
             >
                 <MobileSheetRow selected={isDefault} onClick={() => handleSelect(undefined)}>
@@ -1994,7 +1995,6 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
         const cycleThinkingVariant = (
             selectedItem: ModelPickerEntry,
             direction: 1 | -1,
-            options?: { applyImmediatelyIfSelected?: boolean },
         ) => {
             const { providerID, modelID } = selectedItem;
             const variantKeys = getModelVariantOptions(providerID, modelID);
@@ -2023,11 +2023,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                 next.add(mapKey);
                 return next;
             });
-            if (options?.applyImmediatelyIfSelected && providerID === currentProviderId && modelID === currentModelId) {
-                handleVariantSelect(nextVariant);
-            } else {
-                rememberVariantForModel(providerID, modelID, nextVariant ?? null);
-            }
+            rememberVariantForModel(providerID, modelID, nextVariant ?? null);
             setModelPickerRenderVersion((version) => version + 1);
             return true;
         };
@@ -2104,7 +2100,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                     onClick={(event) => {
                         event.preventDefault();
                         event.stopPropagation();
-                        cycleThinkingVariant(entry, 1, { applyImmediatelyIfSelected: true });
+                        openThinkingPanel(entry);
                     }}
                     className={cn(
                         'typography-micro whitespace-nowrap lowercase rounded px-1 -mx-1 transition-colors cursor-pointer hover:bg-interactive-hover',
@@ -2113,7 +2109,8 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                             : (wasAdjusted ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'),
                     )}
                 >
-                    <span aria-hidden="true" className="opacity-60">/ </span>{displayLabel}
+                    <span>{t('chat.modelControls.thinking')}: {displayLabel}</span>
+                    <Icon name="arrow-down-s" className="inline size-3" />
                 </button>
             );
         };
@@ -2171,22 +2168,6 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                                         >
                                             <span className={cn('marquee-text', isModelLabelTruncated && 'marquee-text--active')}>
                                                 {currentModelDisplayName}
-                                            </span>
-                                        </span>
-                                    )}
-                                    {modelSelectionReady && isReady && hasVariants && !isAutoSelected && (
-                                        <span className="model-controls__variant-inline flex flex-shrink-0 items-center gap-1">
-                                            <Icon name="brain-ai-3" className={cn('model-controls__variant-icon flex-shrink-0 text-muted-foreground', controlIconSize)} />
-                                            <span aria-hidden="true" className={cn('model-controls__variant-slash text-muted-foreground/60', controlTextSize)}>/</span>
-                                            <span
-                                                className={cn(
-                                                    'model-controls__variant-label',
-                                                    controlTextSize,
-                                                    'font-medium min-w-0 truncate lowercase max-w-[120px]',
-                                                    getEffortToneClass(currentVariant),
-                                                )}
-                                            >
-                                                {currentVariant ? formatEffortLabel(currentVariant) : t('chat.modelControls.default')}
                                             </span>
                                         </span>
                                     )}
@@ -2451,7 +2432,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
     };
 
     const renderVariantSelector = () => {
-        if (!isCompact || !isReady || !hasVariants || isAutoSelected) {
+        if (!modelSelectionReady || !isReady || !hasVariants || isAutoSelected) {
             return null;
         }
 
@@ -2496,12 +2477,13 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
         return (
             <button
                 type="button"
-                onClick={() => setActiveMobilePanel('variant')}
+                onClick={() => openThinkingPanel(null)}
                 onMouseDown={(event) => event.preventDefault()}
                 onPointerDownCapture={(event) => {
                     if (event.pointerType === 'touch') event.preventDefault();
                 }}
                 aria-label={tooltipText}
+                title={tooltipText}
                 className={cn(
                     'model-controls__variant-trigger group -my-[5px] flex flex-shrink-0 items-center gap-1 px-1.5 focus:outline-none',
                     buttonHeight,
@@ -2509,6 +2491,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                 )}
             >
                 {triggerLabel}
+                {!isCompact && <Icon name="arrow-down-s" className="size-3 shrink-0" />}
             </button>
         );
     };
@@ -2759,7 +2742,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
 
             {renderMobileModelPanel()}
             {renderMobileModelDetails()}
-            {renderMobileVariantPanel()}
+            {renderVariantPanel()}
             {!isAutoSelected && renderMobileAgentPanel()}
             {renderMobileModelTooltip()}
             {!isAutoSelected && renderMobileAgentTooltip()}

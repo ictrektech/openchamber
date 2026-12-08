@@ -35,7 +35,7 @@ async function reply(channel, transport, settings, message) {
     const session = dataFrom(await openCode("/api/session", {
       title: channel,
       location: { directory: workspace },
-      model: { providerID: settings.provider, id: settings.model },
+      model: { providerID: settings.provider, id: settings.model, variant: settings.variant },
     }));
     if (!session?.id) throw new Error("Could not create an OpenCode session");
     const path = `/api/session/${encodeURIComponent(session.id)}`;

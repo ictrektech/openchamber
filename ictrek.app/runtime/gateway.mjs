@@ -416,8 +416,8 @@ const web = createServer(async (req, res) => {
       return json(res, 404, { error: "not_found" });
     }
     if (relative === "vos-bot" && req.method === "GET") {
-      const { enabled = false, sender, chat, appId, provider, model } = await readBotSettings(session.record.account, botChannel);
-      return json(res, 200, { enabled, sender, chat, appId, provider, model });
+      const { enabled = false, sender, chat, appId, provider, model, variant } = await readBotSettings(session.record.account, botChannel);
+      return json(res, 200, { enabled, sender, chat, appId, provider, model, variant });
     }
     if (url.pathname === `${runtimePrefix}vos-bot` && req.method === "PUT") {
       const chunks = [];
