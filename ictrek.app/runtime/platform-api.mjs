@@ -92,6 +92,19 @@ export async function proposeApiRequest(account, method, target, req, forge) {
   return { status: 202, id, state: "pending" };
 }
 
+export async function readApiResponse(response) {
+  const chunks = [];
+  let size = 0;
+  if (response.body) {
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > responseLimit) throw new Error("VOS API response exceeded the limit");
+      chunks.push(chunk);
+    }
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 export async function decideApiRequest(account, id, approve, token) {
   prune();
   const task = proposals.get(id);
@@ -117,18 +130,16 @@ export async function decideApiRequest(account, id, approve, token) {
       body: hasBody ? JSON.stringify(task.input) : undefined, signal: AbortSignal.timeout(90_000),
     });
     task.status = response.status;
-    const chunks = [];
-    let size = 0;
-    if (response.body) {
-      for await (const chunk of response.body) {
-        size += chunk.length;
-        if (size > responseLimit) throw new Error("VOS API response exceeded the limit");
-        chunks.push(chunk);
+    const text = await readApiResponse(response);
+    if (task.service === "garm") {
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error("GARM returned an unexpected content type");
       }
+      task.response = forgeResponse(task.service, JSON.parse(text));
+    } else {
+      try { task.response = JSON.parse(text); }
+      catch { task.response = text; }
     }
-    const text = Buffer.concat(chunks).toString("utf8");
-    try { task.response = forgeResponse(task.service, JSON.parse(text)); }
-    catch { task.response = text; }
     const businessCode = task.response && isObject(task.response) ? task.response.code : undefined;
     task.state = response.ok && (businessCode === undefined || businessCode === 0) ? "finished" : "failed";
   } catch {

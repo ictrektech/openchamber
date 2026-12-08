@@ -14,7 +14,7 @@ import { verifyVosToken } from "./vos-auth.mjs";
 import { forgeBearer, forgeResponse, resolveForge } from "./forge-services.mjs";
 import { resolveService } from "./service-routes.mjs";
 import { apiApprovalPage } from "./api-approval-page.mjs";
-import { apiRequests, apiResult, decideApiRequest, platformTarget, proposeApiRequest } from "./platform-api.mjs";
+import { apiRequests, apiResult, decideApiRequest, platformTarget, proposeApiRequest, readApiResponse } from "./platform-api.mjs";
 import { createVosOps, OPS_PATH } from "./vos-ops.mjs";
 import { pollWechatLogin, startWechatLogin, wechatCredentials } from "./wechat-bot.mjs";
 import { botPage } from "./bot-page.mjs";
@@ -662,8 +662,12 @@ const capabilities = createServer(async (req, res) => {
                  req.headers["anthropic-beta"] ? { "anthropic-beta": req.headers["anthropic-beta"] } : undefined) },
                     carriesBody ? { body: req, duplex: "half" } : undefined,
                     { signal: streamableMcp ? abort.signal : AbortSignal.any([abort.signal, AbortSignal.timeout(300_000)]) }));
-    if (forge?.service === "garm" && response.headers.get("content-type")?.includes("json")) {
-      return json(res, response.status, forgeResponse(forge.service, await response.json()));
+    if (forge?.service === "garm") {
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        await response.body?.cancel();
+        return json(res, response.ok ? 502 : response.status, { error: "garm_invalid_response" });
+      }
+      return json(res, response.status, forgeResponse(forge.service, JSON.parse(await readApiResponse(response))));
     }
     const reply = {
       "content-type": response.headers.get("content-type") ?? "application/json", "cache-control": "no-store",

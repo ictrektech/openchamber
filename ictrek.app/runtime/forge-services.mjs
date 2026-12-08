@@ -8,7 +8,7 @@ const file = `(?:${segment}|[.]${segment})`;
 const number = "[1-9][0-9]{0,19}";
 const uuid = "[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}";
 const giteaReads = new RegExp(`^/(?:version|user(?:/repos)?|repos/search|orgs/${segment}/repos|${repository}` +
-  `(?:/(?:branches(?:/${segment})?|commits(?:/[a-fA-F0-9]{7,64})?|contents(?:/${file})*|releases(?:/${number})?|` +
+  `(?:/(?:branches(?:/${file}(?:/${file})*)?|commits(?:/[a-fA-F0-9]{7,64})?|contents(?:/${file})*|releases(?:/${number})?|` +
   `issues(?:/${number}(?:/comments)?)?|pulls(?:/${number}(?:/files|/commits)?)?|` +
   `actions/(?:tasks|workflows(?:/${segment}(?:/runs)?)?|runs/${number}(?:/jobs)?|jobs/${number}(?:/logs)?)))?)$`);
 const giteaWrites = new RegExp(`^/${repository}/issues(?:/${number}/comments)?$`);

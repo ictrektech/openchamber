@@ -82,7 +82,7 @@ GET _vos/help?lang=zh-CN 或 ?lang=en 在应用内打开本文档。
 | 方法和 /gitea/api/v1 之后的路径 | 请求和响应 |
 | --- | --- |
 | GET /version、/user、/user/repos、/repos/search、/orgs/ORG/repos | 查询服务版本、当前用户、可见仓库或搜索仓库。`page`、`limit`、`q` 等查询字段由 Gitea 处理。 |
-| GET /repos/OWNER/REPO | 返回仓库信息。追加 `/branches`、`/commits`、`/contents/PATH`、`/releases`、`/issues` 或 `/pulls` 查询对应资源。可按名称、SHA 或编号读取单个资源。议题支持 `/comments`，PR 支持 `/files` 和 `/commits`。 |
+| GET /repos/OWNER/REPO | 返回仓库信息。追加 `/branches`、`/commits`、`/contents/PATH`、`/releases`、`/issues` 或 `/pulls` 查询对应资源。可按名称、SHA 或编号读取单个资源。查询 `feature/work` 这类分支时保留路径中的斜杠。议题支持 `/comments`，PR 支持 `/files` 和 `/commits`。 |
 | GET /repos/OWNER/REPO/actions/... | 可读 `tasks`、`workflows`、`workflows/WORKFLOW_ID/runs`、`runs/RUN_ID`、`runs/RUN_ID/jobs`、`jobs/JOB_ID`、`jobs/JOB_ID/logs`。二进制日志可用 `--output` 保存。 |
 | POST /repos/OWNER/REPO/issues | JSON 必填 `title`，非空，上限 255 字符。可选 `body`，上限 65,536 字符。 |
 | PATCH /repos/OWNER/REPO/issues/NUMBER | JSON 至少提供 `title`、`body`、`state` 之一。长度限制同上。`state` 为 `open` 或 `closed`。 |
@@ -96,4 +96,4 @@ GET _vos/help?lang=zh-CN 或 ?lang=en 在应用内打开本文档。
 | GET /repositories、/organizations | 查询已登记的仓库或组织。可追加 UUID，再追加 `/pools` 或 `/instances` 查看关联资源。 |
 | PUT /pools/POOL_UUID | JSON 只接收必填布尔值 `enabled`。`{"enabled":false}` 暂停池，`{"enabled":true}` 启用池。确认后刷新池状态。 |
 
-读取请求返回上游状态和数据。GARM 的 JSON 响应会过滤凭据字段和供应商附加配置。HTTP 400 的 `invalid_forge_operation` 表示写操作字段无效。HTTP 401 表示身份不可用，403 表示账户权限不足，404 表示资源或路由不存在，502 表示服务不可用。确认流程的状态和限额参见「调用 VOS 平台 API」。
+读取请求返回上游状态和数据。GARM 的 JSON 响应会过滤凭据字段和供应商附加配置，上限 8 MiB。非 JSON 响应返回 `garm_invalid_response`。HTTP 400 的 `invalid_forge_operation` 表示写操作字段无效。HTTP 401 表示身份不可用，403 表示账户权限不足，404 表示资源或路由不存在，502 表示服务不可用。确认流程的状态和限额参见「调用 VOS 平台 API」。
