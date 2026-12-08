@@ -6,7 +6,8 @@ import { type RelayTunnelWebSocket } from '@/lib/relay/tunnel-client';
 import { delay } from '@/lib/timing/delay';
 
 export interface DictationStartOptions {
-    provider?: 'local' | 'openai-compatible';
+    provider?: 'local' | 'openai-compatible' | 'v-scheduler';
+    schedulerModel?: string;
     language?: string;
     localModel?: string;
     correct?: boolean;

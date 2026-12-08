@@ -96,15 +96,10 @@ const start = async (): Promise<void> => {
   if (hostedSurface === 'mobile') {
     const { renderMobileApp } = await importAtStartup(() => import('@openchamber/ui/apps/renderMobileApp'));
     renderMobileApp(window.__OPENCHAMBER_RUNTIME_APIS__);
-    return;
+  } else {
+    await getDesktopRelayRestoreReady();
+    await importAtStartup(() => import('@openchamber/ui/main'));
   }
-
-
-  await getDesktopRelayRestoreReady();
-
-
-
-  await importAtStartup(() => import('@openchamber/ui/main'));
   if (window.__OPENCHAMBER_VOS_BASE__) {
     const { ConversationOperations } = await importAtStartup(() => import('./vos-ops-overlay'));
     const container = document.createElement('div');

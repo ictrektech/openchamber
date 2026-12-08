@@ -3,6 +3,7 @@ import type { DictationStartOptions } from './stream-manager.js';
 const RESUME_OPTION_FIELDS = [
   'provider',
   'localModel',
+  'schedulerModel',
   'openaiModel',
   'openaiBaseUrl',
   'openaiEndpointPath',
@@ -26,7 +27,9 @@ export function resumeOptionsOf(startOptions: DictationStartOptions) {
   const config = startOptions.openaiCompatible;
   const compatible = hasCompatibleResumeFields(config) ? config : undefined;
   return {
-    provider: startOptions.provider === 'openai-compatible' ? 'openai-compatible' : 'local',
+    provider: startOptions.provider === 'v-scheduler' || startOptions.provider === 'openai-compatible'
+      ? startOptions.provider : 'local',
+    schedulerModel: startOptions.schedulerModel ?? null,
     localModel: startOptions.localModel ?? null,
     openaiModel: compatible?.model ?? null,
     openaiBaseUrl: compatible?.baseUrl ?? null,

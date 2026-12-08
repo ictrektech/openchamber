@@ -1,3 +1,5 @@
+import type { PermissionsAPI, SchedulerDictation } from './permissions-api';
+export type { ConversationOperationsAccess, DirectoryPermissionRequest, PermissionsAPI, SchedulerDictation, StartAccessingResult } from './permissions-api';
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { NotificationPayload } from '@/lib/notifications/notificationShapes';
 import type { DesktopSettings } from '@/lib/settings/registry';
@@ -1305,27 +1307,6 @@ export interface SettingsAPI {
   restartOpenCode?: () => Promise<{ restarted: boolean }>;
 }
 
-export interface DirectoryPermissionRequest {
-  path: string;
-}
-
-interface DirectoryPermissionResult {
-  success: boolean;
-  path?: string;
-  error?: string;
-}
-
-export interface StartAccessingResult {
-  success: boolean;
-  error?: string;
-}
-
-export interface PermissionsAPI {
-  requestDirectoryAccess(request: DirectoryPermissionRequest): Promise<DirectoryPermissionResult>;
-  startAccessingDirectory(path: string): Promise<StartAccessingResult>;
-  stopAccessingDirectory(path: string): Promise<StartAccessingResult>;
-}
-
 export type { NotificationPayload };
 
 export interface NotificationsAPI {
@@ -1712,6 +1693,7 @@ export interface ClipboardAPI {
 }
 
 export interface RuntimeAPIs {
+  schedulerDictation?: SchedulerDictation;
   themeFiles?: {
     pick(): Promise<{ status: 'unsupported' } | { status: 'picked'; file: { name: string; size: number; text?: string; bytes?: Uint8Array } | null }>;
   };

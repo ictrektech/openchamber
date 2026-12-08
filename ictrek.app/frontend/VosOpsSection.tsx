@@ -18,10 +18,6 @@ const en = {
   cleanup: 'Container cleanup deletes its writable layer and keeps volumes. Image cleanup accepts images with no container references, including tagged images.',
   imageDeleteConflict: 'Docker refused to remove this image. Check for multiple tags, dependent images or a new container reference.',
   port: 'Filter by host port', closeLogs: 'Close logs', status: 'View status',
-  hostManagement: 'VOS operations access',
-  hostEnable: 'Enable VOS operations',
-  hostDisable: 'Turn off VOS operations',
-  hostDescription: 'The Agent can read VOS diagnostics and propose repairs under this VOS administrator account. You confirm each repair in the conversation that proposed it. Access expires in 30 minutes.',
   hostStart: 'Start application container', hostStop: 'Stop application container',
   hostRestart: 'Restart application container', hostRemove: 'Remove application container',
   proposalTitle: 'VOS repair confirmation',
@@ -78,10 +74,6 @@ const zh = {
   cleanup: '删除容器会删除其可写层并保留卷。可清理未被任何容器引用的镜像，包括带标签的镜像。',
   imageDeleteConflict: 'Docker 拒绝删除此镜像。请检查镜像是否有多个标签、依赖镜像或新增的容器引用。',
   port: '按宿主机端口筛选', closeLogs: '关闭日志', status: '查看状态',
-  hostManagement: 'VOS 运维授权',
-  hostEnable: '开启 VOS 运维',
-  hostDisable: '关闭 VOS 运维',
-  hostDescription: 'Agent 可以按当前 VOS 管理员账户读取诊断信息、提出修复。每项修复由你在提出操作的对话中确认。授权 30 分钟后过期。',
   hostStart: '启动应用容器', hostStop: '停止应用容器',
   hostRestart: '重启应用容器', hostRemove: '删除应用容器',
   proposalTitle: '确认 VOS 修复',
@@ -688,10 +680,6 @@ type ConversationProposal = Preview | {
 
 /** Render a server-owned proposal in the active conversation. */
 export function VosOpsConfirmation({ t, sessionId }: { t: (key: VosOpsKey) => string; sessionId: string | null }) {
-  const [hostMode, setHostMode] = useState<{ sessionId: string; enabled: boolean }>()
-  const [hostPrompt, setHostPrompt] = useState(false)
-  const [hostError, setHostError] = useState(false)
-  const [hostBusy, setHostBusy] = useState(false)
   const [pending, setPending] = useState<{ sessionId: string; proposal: ConversationProposal }>()
   const [result, setResult] = useState<{ sessionId: string; message: VosOpsKey; taskId?: string; results?: RemovalResult[] }>()
   const [busy, setBusy] = useState(false)
@@ -701,15 +689,11 @@ export function VosOpsConfirmation({ t, sessionId }: { t: (key: VosOpsKey) => st
   const outcome = result?.sessionId === sessionId ? result : undefined
 
   useEffect(() => {
-    setHostPrompt(false)
-    setHostError(false)
     if (!sessionId) return
     let active = true
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
       try {
-        const mode = await request<{ enabled: boolean }>('host-mode?sessionId=' + encodeURIComponent(sessionId)).catch(() => undefined)
-        if (active) setHostMode(mode ? { sessionId, enabled: mode.enabled } : undefined)
         const data = await request<{ proposal: ConversationProposal | null }>('proposal?sessionId=' + encodeURIComponent(sessionId))
         if (active) setPending(data.proposal && data.proposal.confirmation !== settled.current
           ? { sessionId, proposal: data.proposal } : undefined)
@@ -748,38 +732,7 @@ export function VosOpsConfirmation({ t, sessionId }: { t: (key: VosOpsKey) => st
       setBusy(false)
     }
   }
-  const activeHostMode = hostMode?.sessionId === sessionId ? hostMode : undefined
-  // The prompt floats over the conversation. Without an explicit panel it
-  // inherits the chat's muted text color and disappears into the background.
-  const panel = { background: '#1f2530', color: '#edf0f4', border: '1px solid #414b5c',
-    borderRadius: 8, padding: '0.75rem 1rem', boxShadow: '0 6px 24px rgba(0, 0, 0, 0.4)' } as const
-  const setHostEnabled = async (enabled: boolean) => {
-    if (!sessionId || hostBusy) return
-    setHostBusy(true)
-    setHostError(false)
-    try {
-      const mode = await request<{ enabled: boolean }>('host-mode?sessionId=' + encodeURIComponent(sessionId),
-        undefined, { enabled })
-      setHostMode({ sessionId, enabled: mode.enabled })
-      setHostPrompt(false)
-    } catch {
-      setHostError(true)
-    } finally {
-      setHostBusy(false)
-    }
-  }
   return <>
-    {activeHostMode && <aside aria-label={t('hostManagement')} style={{ position: 'fixed', top: '4rem', right: '1rem', zIndex: 10, maxWidth: 'min(24rem, 90vw)' }}>
-      {hostPrompt ? <section role="group" aria-label={t('hostManagement')} style={panel}>
-        <p style={{ margin: '0 0 0.5rem' }}>{t('hostDescription')}</p>
-        <button type="button" disabled={hostBusy} onClick={() => void setHostEnabled(true)}>{t('hostEnable')}</button>{' '}
-        <button type="button" disabled={hostBusy} onClick={() => setHostPrompt(false)}>{t('cancel')}</button>
-      </section> : <button type="button" disabled={hostBusy} onClick={() => {
-        if (activeHostMode.enabled) void setHostEnabled(false)
-        else setHostPrompt(true)
-      }}>{t(activeHostMode.enabled ? 'hostDisable' : 'hostManagement')}</button>}
-      {hostError && <p role="alert" style={panel}>{t('failed')}</p>}
-    </aside>}
     {(proposal || outcome) && <dialog ref={dialog} aria-label={t('proposalTitle')} onCancel={(event) => {
       event.preventDefault()
       if (proposal) void settle(false)

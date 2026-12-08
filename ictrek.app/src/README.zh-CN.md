@@ -1,6 +1,6 @@
 # OpenChamber on VOS
 
-从 VOS 应用抽屉打开 OpenChamber，应用使用当前 VOS 账户。可在对话的模型菜单选择 V-Scheduler 模型，也可在供应商设置里按预设添加第三方供应商及其凭据。
+在 VOS 应用抽屉展开「openchamber」，选择「工作区」。同一分组内也可打开「VOS 使用与 API」「IM 机器人」「VOS API 操作」和「VOS 诊断与修复」。应用使用当前 VOS 账户，各页面使用原有 API。可在对话的模型菜单选择 V-Scheduler 模型，也可在供应商设置里按预设添加第三方供应商及其凭据。
 
 工作区和会话数据保存在应用安装时选定的存储位置。通过项目页面管理项目，通过工作区文件浏览器清理文件。
 
@@ -12,7 +12,7 @@
 
 在「设置 → 外观 → 语言」选择「跟随 VOS」或固定语言。语言偏好按账户保存在当前浏览器中。
 
-从 VOS 应用抽屉打开「IM 机器人」。选择 Telegram、飞书、Lark、Discord、Slack、微信、企业微信、钉钉或 QQ，填写允许的发送者、供应商和模型 ID。V-Scheduler 的 Chat Completions 供应商 ID 为 v-scheduler。机器人会为每条接收的文本创建 OpenCode 会话。请使用专用机器人和会话。关闭机器人会清除该平台的连接凭据。
+在应用抽屉的「openchamber」分组内打开「IM 机器人」。选择 Telegram、飞书、Lark、Discord、Slack、微信、企业微信、钉钉或 QQ，填写允许的发送者、供应商和模型 ID。V-Scheduler 的 Chat Completions 供应商 ID 为 v-scheduler。机器人会为每条接收的文本创建 OpenCode 会话。请使用专用机器人和会话。关闭机器人会清除该平台的连接凭据。
 
 Telegram 填写 BotFather 令牌和私聊发送者的数字 ID，启用前关闭已有的 webhook。飞书和 Lark 填写应用 ID、应用密钥、会话 ID 和发送者 open ID，为应用授予读取会话消息和发送消息的权限，再将机器人加入会话。Discord 填写机器人令牌、频道和发送者的数字 ID，允许查看频道、读取历史和发送消息，按需开启 Message Content。Slack 填写 xoxb 机器人令牌、会话 ID 和成员 ID，授予对应历史读取权限和 chat:write，再将机器人加入会话。
 
@@ -25,6 +25,12 @@ GET runtime/<account>/vos-bot 返回布尔值 enabled，已配置时还返回字
 会话接口接受来自 VOS OAuth2 桥接的可选字符串 refresh_token。启用的机器人可在关闭应用界面后用它刷新授权。
 
 vos-platform 技能还可按当前账户权限使用 V-Lens、Image Studio、PhotoCraft、AI 相册和 V-Scheduler 音频接口。用 vos-call GET /platform/v1000/openapi.json 查看 VOS 平台 API。multipart 上传使用 --upload field=path 和 --field name=value，保存响应使用 --output path。
+
+## 语音输入
+
+在「设置 → 语音」开启语音输入，使用「V-Scheduler ASR」。列表显示当前 VOS 账户可用的语音识别模型。「自动选择模型」使用列表中第一个可用模型。可指定一个模型，也可选「使用已配置的供应商」继续使用本地或自定义转写服务。点击输入框旁的麦克风开始录音。已选模型不可用时，请重新打开语音设置并更换模型。浏览器需要授予麦克风权限。
+
+GET `runtime/<account>/api/dictation/status?provider=v-scheduler` 使用 VOS 会话 Cookie，返回 `{"provider":"v-scheduler","available":true,"models":[{"id":"provider/model","name":"Model"}]}`。空列表返回 `available: false` 和空数组。发现失败返回 HTTP 500 及 `error` 字符串。WebSocket `runtime/<account>/api/dictation/ws` 使用同一 Cookie 和同源 Origin。已有的 `start.options` 支持 `provider: "v-scheduler"`、可选的 `schedulerModel`（列表中的 ID）和 `language`（语言代码）。省略模型时选择列表首项。已有的 `final` 消息包含转写文本。模型无效或无可用模型时返回 `stt_not_configured`，发现失败时返回 `stt_unavailable`。网关使用当前账户查询模型并转写，浏览器无需填 API Key。
 
 ## VOS 会话 API
 
@@ -42,9 +48,9 @@ GET _vos/help?lang=zh-CN 或 ?lang=en 在应用内打开本文档。
 
 ## VOS 诊断与修复
 
-在 VOS 应用抽屉打开「VOS 诊断与修复」，系统管理员点击「授权诊断」。可查看已安装应用、应用容器和日志，诊断设备、后端和推理部署。执行重启、停止或清理前，核对预览中的完整目标 ID，再点击确认。授权有效期为 15 分钟，操作预览有效期为 60 秒。
+在应用抽屉的「openchamber」分组内打开「VOS 诊断与修复」，系统管理员点击「授权诊断」。可查看已安装应用、应用容器和日志，诊断设备、后端和推理部署。执行重启、停止或清理前，核对预览中的完整目标 ID，再点击确认。授权有效期为 15 分钟，操作预览有效期为 60 秒。
 
-在 OpenChamber 对话中，系统管理员可开启「VOS 运维授权」并让 vos_diagnostics 工具查询状态、日志或提出修复。会话授权有效期为 30 分钟，退出登录、关闭授权或角色被撤销后失效。修复提议需在当前对话中核对并确认。
+在已创建的 OpenChamber 会话中，VOS 系统管理员可点击输入框旁的盾牌，选择「VOS 运维」并确认。随后可让 vos_diagnostics 工具查询状态、日志或提出修复。取消勾选可提前收回授权。host-mode 接口契约保持一致。会话授权有效期为 30 分钟，退出登录、关闭授权或角色被撤销后失效。修复提议需在当前对话中核对并确认。
 
 浏览器 API 位于 runtime/<account>/vos-ops/。带会话 Cookie 和 X-VH-Ops: 1。POST authorize 获取 grant 和 expiresIn，其余运维面板请求通过 X-VH-Ops-Grant 发送 grant。GET inventory 查询应用、容器、发布端口和未引用镜像。GET status、logs、app-logs、diagnose 查询状态或诊断，分别使用 id 或 appId 查询参数。POST preview 接收 action 和 id，POST execute 接收 confirmation 和 targetId。POST close 撤销授权。具体对象和请求参数沿用同版本 v-harness 运维协议。
 
@@ -67,7 +73,7 @@ GET _vos/help?lang=zh-CN 或 ?lang=en 在应用内打开本文档。
 
 ## 调用 VOS 平台 API
 
-运行 vos-call GET /platform/v1000/openapi.json 查询当前 VOS 的接口。使用 /platform 加上 OpenAPI 中的 /v1000 路径。GET 和 HEAD 直接使用当前账号授权。需要 JSON 请求体的写操作返回 HTTP 202 和 id，打开应用抽屉「VOS API 操作」查看请求方法、目标和参数，确认或拒绝。使用 vos-call GET /platform/requests/<id> 查询结果。
+运行 vos-call GET /platform/v1000/openapi.json 查询当前 VOS 的接口。使用 /platform 加上 OpenAPI 中的 /v1000 路径。GET 和 HEAD 直接使用当前账号授权。需要 JSON 请求体的写操作返回 HTTP 202 和 id，打开应用抽屉的「openchamber → VOS API 操作」查看请求方法、目标和参数，确认或拒绝。使用 vos-call GET /platform/requests/<id> 查询结果。
 
 请求状态为 pending、running、declined、finished 或 failed。finished 的 status 为上游 HTTP 状态码，response 是 JSON 或文本响应。请求保留 10 分钟，写请求 JSON 上限 1 MiB，结果上限 8 MiB。文件操作使用相应应用的上传和下载入口。
 
@@ -77,7 +83,7 @@ GET _vos/help?lang=zh-CN 或 ?lang=en 在应用内打开本文档。
 
 - Gitea 示例：`vos-call GET /gitea/api/v1/user`、`vos-call GET '/gitea/api/v1/user/repos?page=1&limit=25'`。
 - GARM 示例：`vos-call GET /garm/api/v1/jobs`、`vos-call GET /garm/api/v1/pools`。
-- 修改议题或 Runner 池返回 HTTP 202、`id` 和 `state: pending`。在 VOS 应用抽屉打开「VOS API 操作」，确认方法、目标和 JSON 后执行或拒绝。用 `vos-call GET /platform/requests/REQUEST_ID` 查询结果。
+- 修改议题或 Runner 池返回 HTTP 202、`id` 和 `state: pending`。打开应用抽屉的「openchamber → VOS API 操作」，确认方法、目标和 JSON 后执行或拒绝。用 `vos-call GET /platform/requests/REQUEST_ID` 查询结果。
 
 | 方法和 /gitea/api/v1 之后的路径 | 请求和响应 |
 | --- | --- |

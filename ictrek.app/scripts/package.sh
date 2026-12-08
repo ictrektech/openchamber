@@ -53,7 +53,9 @@ for target in ("amd", "arm"):
     assert re.fullmatch(r"[a-z0-9.-]+\.[a-z]+/[^:]+:[\w.-]+", service["image"])
     assert service["image"] == images[f"OPENCHAMBER_{target.upper()}_IMAGE"]
     assert "openchamber" in service["networks"]["vos_default"]["aliases"]
-routers = yaml.safe_load((root / "routers.yml").read_text())["routers"]
+routing = yaml.safe_load((root / "routers.yml").read_text())
+assert routing["router-type"] == "structured"
+routers = routing["routers"]
 assert len(routers) == 5
 page, guide, bot, operations, diagnostics = routers
 assert (guide["kind"], guide["id"], guide["embed"]) == ("page", "vos-guide", True)

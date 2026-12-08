@@ -203,4 +203,6 @@ MIT
 
 ## VOS
 
+In the VOS App Drawer, expand **openchamber** for the workspace, VOS guide, IM bot, API operations, and diagnostics. VOS administrators can enable conversation-scoped VOS operations from the shield menu in an existing conversation. VOS voice input uses the account’s V-Scheduler ASR catalog, with automatic or fixed model selection under Settings → Voice.
+
 See [VOS installation and release](ictrek.app/README.md) and the [English](ictrek.app/src/README.en.md) or [Chinese](ictrek.app/src/README.zh-CN.md) user/API guide.

@@ -14,6 +14,7 @@ export interface DictationStartOptions {
   language?: unknown;
   localModel?: unknown;
   openaiCompatible?: unknown;
+  schedulerModel?: unknown;
   correct?: unknown;
 }
 
@@ -296,7 +297,7 @@ export class DictationStreamManager {
     if (stt === undefined) {
       throw new TypeError("Cannot read properties of undefined (reading 'on')");
     }
-    const openaiCompatible = startOptions.provider === 'openai-compatible';
+    const openaiCompatible = startOptions.provider === 'openai-compatible' || startOptions.provider === 'v-scheduler';
     const segmentMinSeconds = this.segmentMinSeconds ?? (openaiCompatible ? OPENAI_SEGMENT_MIN_SECONDS : DEFAULT_SEGMENT_MIN_SECONDS);
     const segmentMaxSeconds = this.segmentMaxSeconds ?? (openaiCompatible ? OPENAI_SEGMENT_MAX_SECONDS : DEFAULT_SEGMENT_MAX_SECONDS);
 

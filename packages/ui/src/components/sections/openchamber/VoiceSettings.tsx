@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useConfigStore } from '@/stores/useConfigStore';
+import { useSchedulerDictationSettings } from '@/hooks/useSchedulerDictationSettings';
+import { DictationLanguageField, SchedulerDictationField } from './SchedulerDictationField';
 import { useDeviceInfo } from '@/lib/device';
 
 import {
@@ -652,6 +654,7 @@ export const VoiceSettings: React.FC = () => {
     const setDictationEnabled = useConfigStore((state) => state.setDictationEnabled);
     const dictationAutoSend = useConfigStore((state) => state.dictationAutoSend);
     const setDictationAutoSend = useConfigStore((state) => state.setDictationAutoSend);
+    const scheduler = useSchedulerDictationSettings(dictationEnabled);
 
     const [isSayAvailable, setIsSayAvailable] = useState(false);
     const [sayVoices, setSayVoices] = useState<Array<{ name: string; locale: string }>>([]);
@@ -909,7 +912,8 @@ export const VoiceSettings: React.FC = () => {
 
                 {dictationEnabled && (
                     <>
-                        <SettingsFieldRow
+                        {scheduler && <SchedulerDictationField settings={scheduler} />}
+                        {!scheduler?.choice && <SettingsFieldRow
                             label={t('settings.voice.page.field.provider')}
                             info={(
                                 <ul className="space-y-1">
@@ -927,31 +931,19 @@ export const VoiceSettings: React.FC = () => {
                                     { value: 'openai-compatible', label: t('settings.voice.page.provider.server') },
                                 ]}
                             />
-                        </SettingsFieldRow>
+                        </SettingsFieldRow>}
 
-                        {sttProvider === 'local' && (
+                        {!scheduler?.choice && sttProvider === 'local' && (
                             <SettingsStackedField label={t('settings.voice.page.field.model')} controlClassName="max-w-none">
                                 <LocalModelPicker savedModelId={sttLocalModel} onSelect={setSttLocalModel} />
                             </SettingsStackedField>
                         )}
 
-                        {sttProvider === 'local' && LOCAL_STT_MODELS.find((entry) => entry.id === sttLocalModel)?.languageHint && (
-                            <SettingsStackedField
-                                label={t('settings.voice.page.field.language')}
-                                info={t('settings.voice.page.field.sttLanguageHint')}
-                                controlClassName="max-w-[8rem]"
-                            >
-                                <input
-                                    type="text"
-                                    value={sttLanguage}
-                                    onChange={(e) => setSttLanguage(e.target.value)}
-                                    placeholder="auto"
-                                    className={VOICE_TEXT_INPUT_CLASS}
-                                />
-                            </SettingsStackedField>
+                        {(scheduler?.choice || (sttProvider === 'local' && LOCAL_STT_MODELS.find((entry) => entry.id === sttLocalModel)?.languageHint)) && (
+                            <DictationLanguageField value={sttLanguage} onChange={setSttLanguage} />
                         )}
 
-                        {sttProvider === 'openai-compatible' && (
+                        {!scheduler?.choice && sttProvider === 'openai-compatible' && (
                             <div className="space-y-3">
                                 <SettingsStackedField
                                     label={(
@@ -1015,19 +1007,7 @@ export const VoiceSettings: React.FC = () => {
                                         className={VOICE_TEXT_INPUT_CLASS}
                                     />
                                 </SettingsStackedField>
-                                <SettingsStackedField
-                                    label={t('settings.voice.page.field.language')}
-                                    info={t('settings.voice.page.field.sttLanguageHint')}
-                                    controlClassName="max-w-[8rem]"
-                                >
-                                    <input
-                                        type="text"
-                                        value={sttLanguage}
-                                        onChange={(e) => setSttLanguage(e.target.value)}
-                                        placeholder="auto"
-                                        className={VOICE_TEXT_INPUT_CLASS}
-                                    />
-                                </SettingsStackedField>
+                                <DictationLanguageField value={sttLanguage} onChange={setSttLanguage} />
                                 <TranscriptionPromptField />
                             </div>
                         )}

@@ -19,7 +19,7 @@ import { createVosOps, OPS_PATH } from "./vos-ops.mjs";
 import { pollWechatLogin, startWechatLogin, wechatCredentials } from "./wechat-bot.mjs";
 import { botPage } from "./bot-page.mjs";
 import { botChannels, hasEnabledBot, readBotSettings, validateBotSettings, writeBotSettings } from "./bot-settings.mjs";
-import { schedulerModels } from "./scheduler-models.mjs";
+import { schedulerAsrModels, schedulerModels } from "./scheduler-models.mjs";
 
 const base = "/app/com.ictrek.openchamber/";
 const distribution = "/usr/local/lib/openchamber";
@@ -520,7 +520,7 @@ web.on("upgrade", async (req, socket, head) => {
 });
 
 const audioPaths = new Map([
-  ["GET", new Set(["/v1/audio/models", "/v1/audio/placements"])],
+  ["GET", new Set(["/v1/audio/placements"])],
   ["POST", new Set(["/v1/audio/transcriptions", "/v1/audio/compute/transcriptions", "/v1/audio/speech"])],
 ]);
 const inferencePaths = new Set(["/v1/chat/completions", "/v1/responses", "/v1/messages"]);
@@ -577,12 +577,13 @@ const capabilities = createServer(async (req, res) => {
       if (!botChannels.includes(channel)) return json(res, 404, { error: "not_found" });
       return json(res, 200, await readBotSettings(runtime.record.account, channel));
     }
-    if (req.method === "GET" && url.pathname === "/v1/models") {
+    if (req.method === "GET" && ["/v1/models", "/v1/audio/models"].includes(url.pathname)) {
       const payload = await fetch(`${scheduler}/api/v1/models`, {
         headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000), redirect: "error",
       });
       if (!payload.ok) return json(res, payload.status, { error: "scheduler_catalog_failed" });
-      return json(res, 200, { data: schedulerModels(await payload.json()) });
+      const project = url.pathname === "/v1/audio/models" ? schedulerAsrModels : schedulerModels;
+      return json(res, 200, { data: project(await payload.json()) });
     }
     const forge = resolveForge(req.method, url);
     if (forge) {

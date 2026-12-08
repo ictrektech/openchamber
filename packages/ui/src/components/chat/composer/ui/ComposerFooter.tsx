@@ -188,6 +188,7 @@ function ComposerFooterView(props: ComposerFooterProps) {
                                 filesOnly={isBtw}
                             />
                             <PermissionAutoAcceptButton
+                                sessionId={newSessionDraftOpen || isBtw ? null : currentSessionId}
                                 footerIconButtonClass={footerIconButtonClass}
                                 iconSizeClass={iconSizeClass}
                                 isInteractive={isPermissionAutoAcceptInteractive}
@@ -258,10 +259,11 @@ function ComposerFooterView(props: ComposerFooterProps) {
                             filesOnly={isBtw}
                         />
                         <PermissionAutoAcceptButton
+                            sessionId={newSessionDraftOpen || isBtw ? null : currentSessionId}
                             footerIconButtonClass={footerIconButtonClass}
                             iconSizeClass={iconSizeClass}
                             isInteractive={isPermissionAutoAcceptInteractive}
-                                modesLock={permissionModesLock}
+                            modesLock={permissionModesLock}
                             permissionMode={permissionMode}
                             handlePermissionModeCycle={onCyclePermissionMode}
                             withTooltip

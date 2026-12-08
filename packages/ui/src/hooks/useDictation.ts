@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { dictationClient, type DictationClient, type DictationStartOptions } from '@/lib/dictation/dictation-client';
 import { DictationStreamSender } from '@/lib/dictation/dictation-stream-sender';
 import { useDictationAudioSource, type DictationLevelListener } from '@/lib/dictation/use-dictation-audio-source';
+import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { readTranscriptionPrompt } from '@/stores/useTranscriptionPromptStore';
 
@@ -41,6 +42,15 @@ export const getDictationStartOptions = (): DictationStartOptions => {
     const state = useConfigStore.getState();
     const language = state.sttLanguage?.trim();
     const correct = state.sttCorrectTranscript ? { correct: true } : {};
+    const scheduler = getRegisteredRuntimeAPIs()?.schedulerDictation?.readSelection();
+    if (scheduler) {
+        return {
+            provider: 'v-scheduler',
+            schedulerModel: scheduler.model,
+            language: language || undefined,
+            ...correct,
+        };
+    }
     if (state.sttProvider === 'openai-compatible') {
         const openaiCompatible: NonNullable<DictationStartOptions['openaiCompatible']> = {
             baseUrl: state.sttServerUrl,

@@ -77,10 +77,15 @@ Server → client: `ready`, `ack {ackSeq}`, `partial {text}`,
 `error {error, retryable, reasonCode?}`, `pong`.
 
 `options` in `start` carries the client-selected provider config:
-`{ provider: 'local' | 'openai-compatible', language?, localModel?,
+`{ provider: 'local' | 'openai-compatible' | 'v-scheduler', language?, localModel?, schedulerModel?,
 openaiCompatible?: { baseUrl, model, apiKey, endpointPath, keyProvider, prompt }, correct? }`. With
 `correct: true` the final text goes through the correction pass first, and
 `finish_accepted.timeoutMs` includes its budget (`CORRECTION_TIMEOUT_MS`).
+In VOS, `GET /api/dictation/status?provider=v-scheduler` lists the accessible
+ASR models returned by the tenant's private Scheduler capability. Each stream
+validates the optional model ID against that catalog. The account-scoped
+runtime provides both the destination and credential.
+
 An empty or absent `endpointPath` keeps the OpenAI `/v1/audio/transcriptions`
 path. At stream start, the server takes `apiKey` from an older client first,
 then the key typed for transcription. The stream keeps that result, even if

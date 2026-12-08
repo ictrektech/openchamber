@@ -1,7 +1,8 @@
+router-type: structured
 routers:
   - id: openchamber
     kind: page
-    title: {zh-CN: openchamber, en: openchamber}
+    title: {zh-CN: 工作区, en: Workspace}
     icon: lucide:code-xml
     order: 211
     iframe-src: /app/com.ictrek.openchamber/?v=__APP_VERSION__

@@ -56,6 +56,25 @@ function hasConfigFields(value: unknown): value is OpenAICompatibleWireConfig {
   return Boolean(value);
 }
 
+const schedulerAsrCatalog = z.object({ data: z.array(z.object({
+  id: z.string().min(1),
+  name: z.string(),
+})) });
+
+async function vosSchedulerAsr() {
+  const origin = process.env.OPENCHAMBER_VOS_CAPABILITY_URL;
+  const key = process.env.OPENCHAMBER_VOS_CAPABILITY;
+  if (!origin || !key) throw new Error('V-Scheduler dictation requires a VOS session.');
+  const response = await fetch(new URL('/v1/audio/models', origin), {
+    headers: { authorization: `Bearer ${key}` },
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error('Could not load V-Scheduler ASR models. Check your VOS session and V-Scheduler.');
+  const result = schedulerAsrCatalog.parse(await response.json());
+  return { models: result.data, baseURL: new URL('/v1', origin).href, key };
+}
+
 function hasMessage(value: unknown): value is { message?: unknown } {
   return value !== null && value !== undefined;
 }
@@ -120,8 +139,30 @@ export function createDictationService({ modelsDir }: { modelsDir: string }) {
   };
 
   const createSttSession = async (options: DictationStartOptions = {}): Promise<DictationSessionResult> => {
-    const provider = options.provider === 'openai-compatible' ? 'openai-compatible' : 'local';
+    if (options.provider === 'v-scheduler') {
+      try {
+        const { models, baseURL, key } = await vosSchedulerAsr();
+        const requested = z.string().trim().min(1).max(512).optional().parse(options.schedulerModel);
+        const model = requested ? models.find(({ id }) => id === requested) : models[0];
+        if (!model) {
+          return { error: 'No matching V-Scheduler ASR model. Check Settings → Voice.', retryable: false, reasonCode: 'stt_not_configured' };
+        }
+        const session = new OpenAICompatibleTranscriptionSession({
+          baseURL,
+          model: model.id,
+          resolveProviderKey: async () => key,
+          language: options.language === 'auto' ? undefined : options.language,
+        });
+        await session.connect();
+        return { session };
+      } catch (error) {
+        const message = error instanceof Error && !(error instanceof z.ZodError)
+          ? error.message : 'V-Scheduler ASR returned an invalid model catalog or model ID.';
+        return { error: message, retryable: true, reasonCode: 'stt_unavailable' };
+      }
+    }
 
+    const provider = options.provider === 'openai-compatible' ? 'openai-compatible' : 'local';
     if (provider === 'openai-compatible') {
       const wireConfig = options.openaiCompatible;
       const config = hasConfigFields(wireConfig) ? wireConfig : {};
@@ -203,6 +244,10 @@ export function createDictationService({ modelsDir }: { modelsDir: string }) {
   };
 
   const getStatus = async (options: DictationStatusOptions = {}) => {
+    if (options.provider === 'v-scheduler') {
+      const { models } = await vosSchedulerAsr();
+      return { provider: options.provider, available: models.length > 0, models };
+    }
     const provider = options.provider === 'openai-compatible' ? 'openai-compatible' : 'local';
     const modelId = await resolveLocalModelId(options.localModel);
 

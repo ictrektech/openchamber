@@ -1,6 +1,6 @@
 # OpenChamber on VOS
 
-Open OpenChamber from the VOS App Drawer. It uses your current VOS account. Select a V-Scheduler model from the chat model menu or open the provider settings to connect a third-party provider with its own credentials and a supported preset.
+In the VOS App Drawer, expand **openchamber** and select **Workspace**. The same group contains **VOS user and API guide**, **IM bot**, **VOS API operations**, and **VOS diagnostics and repair**. OpenChamber uses your current VOS account and the existing API routes. Select a V-Scheduler model from the chat model menu or open the provider settings to connect a third-party provider with its own credentials and a supported preset.
 
 Your workspace and conversation data live in the app storage selected at installation. Projects can be managed in OpenChamber's project view, and files can be removed from the workspace file browser.
 
@@ -12,7 +12,7 @@ Use the vos-platform skill in an OpenCode session to discover VOS APIs and conne
 
 In Settings → Appearance → Language select Follow VOS or a fixed language. The VOS preference is kept for this account in the browser.
 
-Open IM bot in the VOS app drawer. Select Telegram, Feishu, Lark, Discord, Slack, WeChat, WeCom, DingTalk or QQ. Enter the allowed sender and the provider and model IDs. V-Scheduler's Chat Completions provider ID is v-scheduler. The bot creates an OpenCode session for each accepted text message. Use a separate bot and a dedicated conversation. Disabling a bot removes its connection credentials.
+Open **IM bot** in the **openchamber** group in the VOS App Drawer. Select Telegram, Feishu, Lark, Discord, Slack, WeChat, WeCom, DingTalk or QQ. Enter the allowed sender and the provider and model IDs. V-Scheduler's Chat Completions provider ID is v-scheduler. The bot creates an OpenCode session for each accepted text message. Use a separate bot and a dedicated conversation. Disabling a bot removes its connection credentials.
 
 Telegram uses a token from BotFather and a numeric private-message sender ID. Remove any outgoing webhook before enabling polling. Feishu and Lark use the app ID, app secret, chat ID, and sender open ID. Grant access to message history and sending, and add the bot to the chat. Discord uses its bot token and numeric channel and sender IDs. Grant View Channel, Read Message History, and Send Messages, and enable Message Content where required. Slack uses an xoxb bot token, conversation ID, and member ID. Give the bot the matching history scope and chat:write, and add the bot to the conversation.
 
@@ -25,6 +25,12 @@ GET runtime/<account>/vos-bot returns enabled (boolean) plus sender, provider an
 The session endpoint accepts an optional refresh_token string from the VOS OAuth2 bridge. It is used to renew the authorization of an enabled bot when the app is closed.
 
 The vos-platform skill also supports the account's V-Lens, Image Studio, PhotoCraft, AI Album, and V-Scheduler audio routes when those services are available. Invoke vos-call GET /platform/v1000/openapi.json to inspect the VOS platform API. Use --upload field=path and --field name=value for multipart uploads or --output path to save a response.
+
+## Voice input
+
+Open **Settings → Voice**, enable dictation, and choose **V-Scheduler ASR**. The list shows transcription models available to your current VOS account. **Automatic model** uses the first available model. Choose a model to pin it, or choose **Use configured provider** to use your local or custom transcription settings. Click the microphone beside the composer to dictate. If a selected model is unavailable, reopen Voice settings and select another model. A browser microphone grant is required.
+
+GET `runtime/<account>/api/dictation/status?provider=v-scheduler` uses the VOS session cookie and returns `{"provider":"v-scheduler","available":true,"models":[{"id":"provider/model","name":"Model"}]}`. An empty catalog returns `available: false` and an empty array. A failed discovery returns HTTP 500 with an `error` string. WebSocket `runtime/<account>/api/dictation/ws` uses the same cookie and same-origin Origin. In the existing `start.options` set `provider: "v-scheduler"`, optionally `schedulerModel` to a catalog ID and `language` to a language code. Omitting the model selects the first catalog entry. The existing `final` frame contains transcription text. An unknown or missing available model returns `stt_not_configured`; a service failure during discovery returns `stt_unavailable`. The gateway uses the active account to query Scheduler and transcribe the recording. No API key is required in the browser.
 
 ## VOS session API
 
@@ -42,9 +48,9 @@ GET _vos/help?lang=en or ?lang=zh-CN opens this guide in the application.
 
 ## VOS diagnostics and repair
 
-Open VOS diagnostics and repair from the VOS App Drawer. A system administrator can authorize diagnostics and inspect installed apps, application containers, logs, compute nodes, backends and inference deployments. Before restarting, stopping or removing a target, check its full ID in the preview and confirm. A diagnostics grant lasts 15 minutes and an operation preview lasts 60 seconds.
+Open **VOS diagnostics and repair** in the **openchamber** group in the VOS App Drawer. A system administrator can authorize diagnostics and inspect installed apps, application containers, logs, compute nodes, backends and inference deployments. Before restarting, stopping or removing a target, check its full ID in the preview and confirm. A diagnostics grant lasts 15 minutes and an operation preview lasts 60 seconds.
 
-In an OpenChamber conversation, a system administrator can enable VOS operations access, then ask the vos_diagnostics tool to inspect a target or propose a repair. The session grant lasts 30 minutes. Signing out, turning off VOS operations, or losing the role revokes access. A repair proposal requires confirmation in that conversation.
+In an existing OpenChamber conversation, a VOS system administrator can open the permission menu beside the composer (the shield icon), select **VOS operations** and confirm. Ask the vos_diagnostics tool to inspect a target or propose a repair. Uncheck **VOS operations** to revoke the grant early. The host-mode API contract stays the same. The session grant lasts 30 minutes. Signing out, turning off VOS operations, or losing the role revokes access. A repair proposal requires confirmation in that conversation.
 
 The browser API lives at runtime/<account>/vos-ops/. Send the session cookie and X-VH-Ops: 1. POST authorize returns a grant and expiresIn. Send the grant in X-VH-Ops-Grant for subsequent panel operations. GET inventory returns apps, containers, published ports and unreferenced images. GET status, logs, app-logs and diagnose accept id or appId as applicable. POST preview accepts action and id. POST execute accepts confirmation and targetId. POST close revokes the grant. The operations use the corresponding v-harness request and result contracts.
 
@@ -67,7 +73,7 @@ Errors return `error` and may include `detail`. For HTTP 400, correct the target
 
 ## Call the VOS platform API
 
-Run vos-call GET /platform/v1000/openapi.json to inspect the installed VOS API. Prefix a /v1000 path from OpenAPI with /platform. GET and HEAD use the current account directly. Writes with JSON return HTTP 202 and an id. In the VOS App Drawer, open VOS API operations, review the request method, target and parameters, then run or decline the request. Use vos-call GET /platform/requests/<id> to read the result.
+Run vos-call GET /platform/v1000/openapi.json to inspect the installed VOS API. Prefix a /v1000 path from OpenAPI with /platform. GET and HEAD use the current account directly. Writes with JSON return HTTP 202 and an id. In the VOS App Drawer, expand **openchamber** and open **VOS API operations**, review the request method, target and parameters, then run or decline the request. Use vos-call GET /platform/requests/<id> to read the result.
 
 A request can be pending, running, declined, finished or failed. A finished result includes the upstream HTTP status and the response as JSON or text. Requests expire after 10 minutes. The JSON request limit is 1 MiB and the result limit is 8 MiB. Use the corresponding app's upload and download routes to work with files.
 
@@ -77,7 +83,7 @@ Install the corresponding VOS app on the same device. In OpenChamber, ask for a 
 
 - Gitea examples: `vos-call GET /gitea/api/v1/user`, `vos-call GET '/gitea/api/v1/user/repos?page=1&limit=25'`.
 - GARM examples: `vos-call GET /garm/api/v1/jobs`, `vos-call GET /garm/api/v1/pools`.
-- Issue or runner changes return HTTP 202 with `id` and `state: pending`. Open **VOS API operations** in the VOS App Drawer, verify the method, target and JSON, then run or decline. Read the result with `vos-call GET /platform/requests/REQUEST_ID`.
+- Issue or runner changes return HTTP 202 with `id` and `state: pending`. Open **VOS API operations** in the **openchamber** group in the VOS App Drawer, verify the method, target and JSON, then run or decline. Read the result with `vos-call GET /platform/requests/REQUEST_ID`.
 
 | Method and path after /gitea/api/v1 | Request and response |
 | --- | --- |

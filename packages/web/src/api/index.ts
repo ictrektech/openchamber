@@ -11,12 +11,13 @@ import { createWebTerminalAPI } from './terminal';
 import { createWebGitAPI } from './git';
 import { createWebFilesAPI } from './files';
 import { createWebSettingsAPI } from './settings';
-import { createWebPermissionsAPI } from './permissions';
+import { createWebPermissionsAPI, vosConversationOperations } from './permissions';
 import { createWebNotificationsAPI } from './notifications';
 import { createWebPushAPI } from './push';
 import { createWebTrackerAPI } from './trackers';
 import { createWebClientAuthAPI } from './clientAuth';
 import { createWebSourceControlAPI } from './source-control';
+import { schedulerDictation } from './scheduler-dictation';
 
 interface WebAPIsOptions {
   urls?: RuntimeUrlResolver;
@@ -38,7 +39,7 @@ export const createWebAPIs = (options: WebAPIsOptions = {}): RuntimeAPIs => {
   setRuntimeUrlResolver(urls);
   const activeUrls = createActiveRuntimeUrlResolver();
 
-  return {
+  const apis: RuntimeAPIs = {
     clipboard: createDesktopClipboardAPI(),
     themeFiles: createDesktopThemeFileAPI(),
   runtime: { platform: 'web', isDesktop: false, isVSCode: false, label: 'web' },
@@ -53,4 +54,9 @@ export const createWebAPIs = (options: WebAPIsOptions = {}): RuntimeAPIs => {
   push: createWebPushAPI(),
   clientAuth: createWebClientAuthAPI(),
   };
+  if (globalThis.window?.__OPENCHAMBER_VOS_BASE__) {
+    apis.schedulerDictation = schedulerDictation;
+    apis.permissions.conversationOperations = vosConversationOperations;
+  }
+  return apis;
 };

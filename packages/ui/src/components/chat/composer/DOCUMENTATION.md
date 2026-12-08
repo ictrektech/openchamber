@@ -7,6 +7,11 @@ everything between typing and sending.
 `input/`. Those modules hold the composer's state and event handlers and wire
 the language, editor, attachment and submission modules together.
 
+The composer shield also shows the VOS operations toggle when the runtime
+provides conversation operations and the platform confirms administrator
+access. Its grant belongs to the open session, and the ordinary agent
+permission mode remains independent.
+
 ### Why composer discovery follows the live session directory
 
 Command and skill menus, token highlighting, submission and file search follow
