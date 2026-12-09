@@ -40,7 +40,8 @@ COPY --from=node-runtime /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
   && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+  && apt-get update -o APT::Update::Error-Mode=any && apt-get install -y --no-install-recommends \
   bash \
   bzip2 \
   ca-certificates \
@@ -88,7 +89,8 @@ COPY --from=builder /app/packages/web/dist ./packages/web/dist
 
 FROM runtime AS vos
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+  && apt-get update -o APT::Update::Error-Mode=any && apt-get install -y --no-install-recommends \
   curl iproute2 iptables nftables tini util-linux \
   python3-docx python3-openpyxl python3-pypdf python3-venv \
   python3-lxml python3-pil python3-typing-extensions python3-xlsxwriter \
