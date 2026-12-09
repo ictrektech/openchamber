@@ -8,7 +8,7 @@ The VOS App Store and App Drawer use the high-contrast OpenChamber desktop icon.
 
 The App Drawer has one openchamber entry. In Workspace Settings, IM bot appears under OpenChamber, and the user guide, API operations, and diagnostics appear under VOS. Existing VOS page URLs and API routes remain supported.
 
-Workspace and IM bot settings use the current account’s model catalog and model-specific thinking levels. The IM bot page opens with platform cards. Select a platform to open its connection and model settings. The page links the WeChat sender by QR code and gives platform-specific instructions for sender IDs.
+Workspace and IM bot settings use the current account’s model catalog and model-specific thinking levels. The IM bot page opens with platform cards. Select a platform to open its connection and model settings. The page links the WeChat sender by QR code and gives platform-specific instructions for sender IDs. IM transport keeps receiving messages even if VOS model authorization expires. Before running a Scheduler model, the bot checks the account authorization and asks the user to reopen OpenChamber in VOS if it has been revoked.
 
 See the [English](src/README.en.md) or [Chinese](src/README.zh-CN.md) user and API guide.
 

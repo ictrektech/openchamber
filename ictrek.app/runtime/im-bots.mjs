@@ -28,10 +28,38 @@ async function openCode(path, body) {
 }
 
 const dataFrom = payload => payload?.data ?? payload;
+const schedulerProviders = new Set(["v-scheduler", "v-scheduler-responses", "v-scheduler-anthropic"]);
+
+async function modelAuthorizationError(provider) {
+  if (!schedulerProviders.has(provider)) return;
+  const response = await fetch(`${capability}/im-bot/model-auth`, {
+    redirect: "error",
+    headers: { authorization: `Bearer ${process.env.OPENCHAMBER_VOS_CAPABILITY}` },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (response.ok) return;
+  const status = await response.json().catch(() => ({}));
+  if (status.error === "vos_session_required") {
+    return status.locale === "zh"
+      ? "OpenChamber 的 VOS 模型授权已失效。请用原账号重新打开 VOS 中的 OpenChamber，再重试。"
+      : "OpenChamber’s VOS model authorization expired. Reopen OpenChamber in VOS with the original account, then retry.";
+  }
+  if (status.error === "vos_token_refresh_unavailable") {
+    return status.locale === "zh"
+      ? "暂时无法续期 VOS 模型授权，请稍后重试。"
+      : "VOS model authorization could not be renewed. Retry in a moment.";
+  }
+  throw new Error(`IM model authorization HTTP ${response.status}`);
+}
 
 async function reply(channel, transport, settings, message) {
   if (message.sender !== settings.sender || !isString(message.text) || !message.text.trim()) return;
   try {
+    const authError = await modelAuthorizationError(settings.provider);
+    if (authError) {
+      await transport.send(settings, message.chat, authError);
+      return;
+    }
     const session = dataFrom(await openCode("/api/session", {
       title: channel,
       location: { directory: workspace },

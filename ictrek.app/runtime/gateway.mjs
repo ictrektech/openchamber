@@ -9,7 +9,7 @@ import { pipeline } from "node:stream/promises";
 import { TenantAgent } from "./tenant-transport.mjs";
 import { tenantLoopback } from "./addressing.mjs";
 import { listUsers, upsertUser } from "./users.mjs";
-import { accessTokenFor, expiryFromToken, forgetTokens, initTokenStore, rememberTokens } from "./vos-token-store.mjs";
+import { accessTokenFor, expiryFromToken, forgetTokens, hasUsableTokens, initTokenStore, rememberTokens } from "./vos-token-store.mjs";
 import { verifyVosToken } from "./vos-auth.mjs";
 import { forgeBearer, forgeResponse, resolveForge } from "./forge-services.mjs";
 import { resolveService } from "./service-routes.mjs";
@@ -43,16 +43,20 @@ function rememberBotSession(session) {
   });
 }
 
-async function botToken(record) {
-  if (!await hasEnabledBot(record.account)) return;
+async function botAuthorization(record) {
+  if (!await hasEnabledBot(record.account)) return {};
   const token = await accessTokenFor(record.namespace);
-  if (!token) return;
+  if (!token) return {};
   const cached = botIdentities.get(record.namespace);
-  if (cached?.token === token && cached.until > Date.now()) return token;
-  const identity = await verifyVosToken(token).catch(() => undefined);
-  if (identity?.subject !== record.subject) return;
+  if (cached?.token === token && cached.until > Date.now()) return { token };
+  try {
+    const identity = await verifyVosToken(token);
+    if (identity.subject !== record.subject) return { rejected: true };
+  } catch (error) {
+    return { rejected: [401, 403].includes(error.status) };
+  }
   botIdentities.set(record.namespace, { token, until: Date.now() + 60_000 });
-  return token;
+  return { token };
 }
 
 await mkdir(storage, { recursive: true, mode: 0o711 });
@@ -578,10 +582,24 @@ const capabilities = createServer(async (req, res) => {
   try {
     const key = req.headers.authorization?.replace(/^Bearer /, "") ?? req.headers["x-api-key"];
     const runtime = [...tenants.values()].find(tenant => tenant.key === key);
-    const upstream = runtime && upstreamSession(runtime);
-    const token = upstream?.token ?? (runtime ? await botToken(runtime.record) : undefined);
-    if (!token) return json(res, 401, { error: "vos_session_required" });
+    if (!runtime) return json(res, 401, { error: "vos_session_required" });
     const url = new URL(req.url, "http://localhost");
+    if (req.method === "GET" && url.pathname === "/im-bot/config") {
+      const channel = url.searchParams.get("channel");
+      if (!botChannels.includes(channel)) return json(res, 404, { error: "not_found" });
+      return json(res, 200, await readBotSettings(runtime.record.account, channel));
+    }
+    const upstream = upstreamSession(runtime);
+    const authorization = upstream ? { token: upstream.token } : await botAuthorization(runtime.record);
+    const { token } = authorization;
+    if (req.method === "GET" && url.pathname === "/im-bot/model-auth") {
+      const locale = runtime.record.locale;
+      if (token) return json(res, 200, { locale });
+      return !authorization.rejected && hasUsableTokens(runtime.record.namespace)
+        ? json(res, 503, { error: "vos_token_refresh_unavailable", locale })
+        : json(res, 401, { error: "vos_session_required", locale });
+    }
+    if (!token) return json(res, 401, { error: "vos_session_required" });
     let destination;
     let upstreamBearer = token;
     let streamableMcp = false;
@@ -595,11 +613,6 @@ const capabilities = createServer(async (req, res) => {
         session: { subject: runtime.record.subject, token },
         sessionId,
       });
-    }
-    if (req.method === "GET" && url.pathname === "/im-bot/config") {
-      const channel = url.searchParams.get("channel");
-      if (!botChannels.includes(channel)) return json(res, 404, { error: "not_found" });
-      return json(res, 200, await readBotSettings(runtime.record.account, channel));
     }
     if (req.method === "GET" && ["/v1/models", "/v1/audio/models"].includes(url.pathname)) {
       const payload = await fetch(`${scheduler}/api/v1/models`, {
@@ -719,8 +732,9 @@ const capabilities = createServer(async (req, res) => {
 capabilities.listen(internalPort, "127.0.0.1");
 web.listen(8080, "0.0.0.0");
 
+// Restore the transport even when model authorization needs renewal.
 for (const record of await listUsers(userFile)) {
-  if (await hasEnabledBot(record.account) && await botToken(record)) {
+  if (await hasEnabledBot(record.account)) {
     void ensureTenant(record).catch(() => {});
   }
 }

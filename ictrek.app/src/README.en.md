@@ -12,6 +12,8 @@ Use the vos-platform skill in an OpenCode session to discover VOS APIs and conne
 
 ## Language and IM bot
 
+IM bots keep receiving messages if VOS model authorization expires. For a Scheduler model, the bot tells you to reopen OpenChamber with the original VOS account if the grant was revoked, or to retry if renewal is temporarily unavailable. Keep using the paired chat.
+
 In Settings → Appearance → Language select Follow VOS or a fixed language. The VOS preference is kept for this account in the browser.
 
 In the workspace, open **Settings → OpenChamber → IM bot**. Select the card for Telegram, Feishu, Lark, Discord, Slack, WeChat, WeCom, DingTalk or QQ to open its configuration. Use **Back to platforms** to switch channels. Choose a model provider, then a model from the available chat models for your current VOS account. If the model supports thinking levels, select a level or keep **Default**. Connect third-party providers in Workspace and use **Refresh model list** to load them. For WeChat, scan to link the sender. For other platforms, use the instructions under **Allowed sender ID** to retrieve the correct platform identifier. The bot creates an OpenCode session for each accepted text message. Use a separate bot and a dedicated conversation. Disabling a bot removes its connection credentials.

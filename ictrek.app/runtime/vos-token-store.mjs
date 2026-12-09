@@ -218,15 +218,15 @@ export function hasUsableTokens(namespace) {
 
 /**
  * Exchange the stored refresh token for a new access token.
- * @param {string} namespace
  * @param {TokenSet} entry
  * @returns {Promise<RefreshResult>}
  */
-async function refreshTokenSet(namespace, entry) {
+async function refreshTokenSet(entry) {
   if (!entry.refresh) return { outcome: 'rejected' };
   try {
     const response = await fetch(VOS_TOKEN_URL, {
       method: 'POST',
+      redirect: 'error',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         grant_type: 'refresh_token',
@@ -237,7 +237,7 @@ async function refreshTokenSet(namespace, entry) {
     });
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
-      console.warn(`v-office token refresh rejected for ${namespace}: HTTP ${String(response.status)} ${detail.slice(0, 200)}`);
+      console.warn(`VOS token refresh rejected: HTTP ${String(response.status)}`);
       // Only `invalid_grant` proves the refresh token itself is dead. An outage
       // answered with 503 or 429 is indistinguishable from a network failure
       // and must not erase every tenant's credential at rest.
@@ -245,7 +245,7 @@ async function refreshTokenSet(namespace, entry) {
     }
     const payload = await response.json();
     if (!isString(payload?.access_token) || !payload.access_token) {
-      console.warn(`v-office token refresh returned no access_token for ${namespace}`);
+      console.warn("VOS token refresh returned no access token");
       return { outcome: 'transient' };
     }
     const next = {
@@ -255,10 +255,9 @@ async function refreshTokenSet(namespace, entry) {
         : { refresh: entry.refresh },
       expiresAt: expiryFromToken(payload.access_token, Number(payload.expires_in)),
     };
-    rememberTokens(namespace, next);
     return { outcome: 'refreshed', tokens: next };
-  } catch (error) {
-    console.warn(`v-office token refresh failed for ${namespace}:`, error);
+  } catch {
+    console.warn("VOS token refresh request failed");
     return { outcome: 'transient' };
   }
 }
@@ -276,25 +275,19 @@ export async function accessTokenFor(namespace) {
   if (!entry) return undefined;
   if (entry.expiresAt - TOKEN_EXPIRY_MARGIN_MS > Date.now()) return entry.access;
 
-  const pending = refreshing.get(namespace);
-  if (pending) {
-    const settled = await pending;
-    return settled.outcome === 'refreshed' ? settled.tokens.access : undefined;
+  let attempt = refreshing.get(namespace);
+  if (!attempt) {
+    attempt = refreshTokenSet(entry).then(result => {
+      // Disabling a bot or reauthorizing while rotation is in flight supersedes the old result.
+      if (tokens.get(namespace) !== entry) return { outcome: 'transient' };
+      if (result.outcome === 'rejected') forgetTokens(namespace);
+      if (result.outcome === 'refreshed') rememberTokens(namespace, result.tokens);
+      return result;
+    }).finally(() => {
+      if (refreshing.get(namespace) === attempt) refreshing.delete(namespace);
+    });
+    refreshing.set(namespace, attempt);
   }
-  const attempt = refreshTokenSet(namespace, entry);
-  refreshing.set(namespace, attempt);
-  try {
-    const result = await attempt;
-    // A refused refresh means VOS revoked the session. Keeping the entry makes
-    // `hasUsableTokens` keep answering "ready" while this function keeps
-    // returning nothing, and every navigation then bounces between the app and
-    // the bootstrap page — two requests every few hundred milliseconds, with no
-    // re-login ever offered. Dropping it lets the page ask for one. Transient
-    // failures are not revocations: the credential stays so the next attempt can
-    // succeed once the upstream recovers.
-    if (result.outcome === 'rejected') forgetTokens(namespace);
-    return result.outcome === 'refreshed' ? result.tokens.access : undefined;
-  } finally {
-    refreshing.delete(namespace);
-  }
+  const result = await attempt;
+  if (result.outcome === 'refreshed' && tokens.get(namespace) === result.tokens) return result.tokens.access;
 }
