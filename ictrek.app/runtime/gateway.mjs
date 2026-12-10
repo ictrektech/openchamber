@@ -17,8 +17,9 @@ import { apiApprovalPage } from "./api-approval-page.mjs";
 import { apiRequests, apiResult, decideApiRequest, platformTarget, proposeApiRequest, readApiResponse } from "./platform-api.mjs";
 import { createVosOps, OPS_PATH } from "./vos-ops.mjs";
 import { pollWechatLogin, startWechatLogin, wechatCredentials } from "./wechat-bot.mjs";
+import { wechatSessionOverview } from "./wechat-sessions.mjs";
 import { botPage } from "./bot-page.mjs";
-import { botChannels, hasEnabledBot, readBotSettings, validateBotSettings, writeBotSettings } from "./bot-settings.mjs";
+import { botChannels, botConnection, hasEnabledBot, readBotSettings, validateBotSettings, writeBotSettings } from "./bot-settings.mjs";
 import { schedulerAsrModels, schedulerModels } from "./scheduler-models.mjs";
 
 const base = "/app/com.ictrek.openchamber/";
@@ -444,8 +445,13 @@ const web = createServer(async (req, res) => {
       return json(res, 404, { error: "not_found" });
     }
     if (relative === "vos-bot" && req.method === "GET") {
-      const { enabled = false, sender, chat, appId, provider, model, variant } = await readBotSettings(session.record.account, botChannel);
-      return json(res, 200, { enabled, sender, chat, appId, provider, model, variant });
+      const settings = await readBotSettings(session.record.account, botChannel);
+      const { enabled = false, sender, chat, appId, provider, model, variant } = settings;
+      const wechatStatus = botChannel === "wechat" ? {
+        sessionExpired: enabled && tenants.get(session.record.subject)?.wechatExpired === botConnection(settings),
+        sessions: await wechatSessionOverview(join(storage, session.record.account), settings),
+      } : undefined;
+      return json(res, 200, { enabled, sender, chat, appId, provider, model, variant, ...wechatStatus });
     }
     if (url.pathname === `${runtimePrefix}vos-bot` && req.method === "PUT") {
       const chunks = [];
@@ -588,6 +594,14 @@ const capabilities = createServer(async (req, res) => {
       const channel = url.searchParams.get("channel");
       if (!botChannels.includes(channel)) return json(res, 404, { error: "not_found" });
       return json(res, 200, await readBotSettings(runtime.record.account, channel));
+    }
+    if (req.method === "POST" && url.pathname === "/im-bot/wechat-status") {
+      const input = await readSmallJson(req, 1024);
+      const settings = await readBotSettings(runtime.record.account, "wechat");
+      if (settings.enabled && input?.connection === botConnection(settings)) {
+        runtime.wechatExpired = input.expired === true ? input.connection : undefined;
+      }
+      return json(res, 200, { ok: true });
     }
     const upstream = upstreamSession(runtime);
     const authorization = upstream ? { token: upstream.token } : await botAuthorization(runtime.record);

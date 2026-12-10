@@ -7,14 +7,19 @@ const base = "https://ilinkai.weixin.qq.com";
 const logins = new Map();
 const clientHeaders = { "iLink-App-ClientVersion": "1" };
 
+export class WeChatSessionExpired extends Error {}
+
 async function request(origin, path, options = {}) {
   const response = await fetch(origin + "/ilink/bot/" + path, {
     redirect: "error", signal: AbortSignal.timeout(35_000), ...options,
   });
   if (!response.ok) throw new Error(`WeChat HTTP ${response.status}`);
   const payload = await response.json();
-  if (payload.ret || payload.errcode) throw new Error("WeChat refused the request");
-  return payload.data ?? payload;
+  const data = payload.data ?? payload;
+  const codes = [payload.ret, payload.errcode, data.ret, data.errcode].filter(Boolean).map(Number);
+  if (codes.includes(-14)) throw new WeChatSessionExpired("WeChat session expired");
+  if (codes.some(code => code !== 0)) throw new Error("WeChat refused the request");
+  return data;
 }
 
 function wechatOrigin(url) {
@@ -109,9 +114,9 @@ export function wechatCredentials(account, id) {
   return login.credentials;
 }
 
-async function botRequest(settings, method, body) {
+async function botRequest(settings, method, body, timeout = 35_000) {
   return request(wechatOrigin(settings.origin ?? base), method, {
-    method: "POST", headers: botHeaders(settings.token),
+    method: "POST", headers: botHeaders(settings.token), signal: AbortSignal.timeout(timeout),
     body: JSON.stringify({ ...body, base_info: { channel_version: "2.0.0" } }),
   });
 }
@@ -126,7 +131,7 @@ function sendItem(settings, chat, item) {
 
 export const wechat = {
   async read(settings, cursor) {
-    const payload = await botRequest(settings, "getupdates", { get_updates_buf: cursor ?? "" });
+    const payload = await botRequest(settings, "getupdates", { get_updates_buf: cursor ?? "" }, 45_000);
     const next = payload.get_updates_buf ?? cursor;
     const messages = (payload.msgs ?? []).map(message => {
       const materials = reimbursementMaterials(message.item_list);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { socketBots } from "./socket-bots.mjs";
-import { wechat } from "./wechat-bot.mjs";
+import { WeChatSessionExpired, wechat } from "./wechat-bot.mjs";
 import { botTransports } from "./bot-transports.mjs";
 import { validateBotSettings } from "./bot-settings.mjs";
 
@@ -153,4 +153,13 @@ test("DingTalk, WeCom and QQ use the inbound conversation or message for replies
   } finally {
     for (const adapter of Object.values(socketBots)) adapter.close();
   }
+});
+
+
+test("WeChat identifies expired credentials in HTTP 200 responses", async t => {
+  let payload = { errcode: -14 };
+  t.mock.method(globalThis, "fetch", async () => Response.json(payload));
+  await assert.rejects(wechat.read({ token: "fixture" }), WeChatSessionExpired);
+  payload = { data: { ret: "-14" } };
+  await assert.rejects(wechat.read({ token: "fixture" }), WeChatSessionExpired);
 });

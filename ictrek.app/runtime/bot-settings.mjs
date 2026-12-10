@@ -1,10 +1,15 @@
 import { isBoolean, isObject, isString } from "./json-types.mjs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const directory = "/data/gateway/bots";
 export const botChannels = ["telegram", "feishu", "lark", "discord", "slack", "wechat", "wecom", "dingtalk", "qq"];
+
+export function botConnection(settings) {
+  const { token, chat, appId } = settings;
+  return createHash("sha256").update(JSON.stringify([token, chat, appId])).digest("hex");
+}
 
 function settingsPath(account, channel) {
   return join(directory, channel === "telegram" ? `${account}.json` : `${account}.${channel}.json`);

@@ -22,7 +22,7 @@ const styles = await readFile(new URL("./bot-page.css", import.meta.url), "utf8"
 export function botPage(base, runtime, locale) {
   const chinese = locale === "zh";
   const labels = chinese ? {
-    title: "IM 机器人", enabled: "启用机器人", token: "机器人令牌或应用密钥", sender: "允许的发送者 ID", channel: "平台", chat: "会话 ID", appId: "应用 ID", qr: "获取微信登录二维码", verify: "提交验证码", code: "手机验证码", paired: "扫码已确认，保存后启用。", expired: "二维码已失效，请重新获取。",
+    title: "IM 机器人", enabled: "启用机器人", token: "机器人令牌或应用密钥", sender: "允许的发送者 ID", channel: "平台", chat: "会话 ID", appId: "应用 ID", qr: "获取微信登录二维码", verify: "提交验证码", code: "手机验证码", paired: "扫码已确认，保存后启用。", expired: "二维码已失效，请重新获取。", sessionExpired: "微信连接已失效。请重新扫码，确认后点击保存。", wechatSessions: "微信会话", wechatChat: "微信聊天", wechatReport: "微信报销", current: "（当前）", legacySession: "（历史）",
     provider: "模型供应商", model: "模型", variant: "思考级别", default: "默认", pickProvider: "选择供应商", pickModel: "选择模型", catalogLoading: "正在读取当前账户可用的模型…", catalogEmpty: "当前账户没有可用的对话模型。请在工作区连接供应商后刷新。", catalogFailed: "无法读取模型，请刷新重试。", missing: "当前不可用", reload: "刷新模型列表", loadFailed: "无法读取机器人配置，请重新打开页面。", unbound: "请使用微信扫码绑定允许的账号。", bound: "已绑定账号", senderHelp: {
       telegram: "从你的账号给机器人发送私聊消息，在 Telegram Bot API 更新记录中查找 message.from.id。",
       feishu: "从飞书应用收到的消息事件中复制 sender.sender_id.open_id（ou_ 开头）。",
@@ -36,7 +36,7 @@ export function botPage(base, runtime, locale) {
     browse: "消息平台", choose: "选择要配置的平台。", back: "返回平台", connection: "连接与访问权限", modelSettings: "回复模型", configLoading: "正在读取机器人配置…",
     hint: "机器人只处理指定发送者的文本，并在配置的会话中回复。Telegram 使用私聊。请为其他平台使用专用会话。已有凭据可留空，关闭机器人会清除凭据。",
   } : {
-    title: "IM bot", enabled: "Enable bot", token: "Bot token or app secret", sender: "Allowed sender ID", channel: "Platform", chat: "Conversation ID", appId: "App ID", qr: "Get WeChat login QR code", verify: "Submit code", code: "Verification code", paired: "WeChat authorized. Save to enable the bot.", expired: "The QR code expired. Get a new code.",
+    title: "IM bot", enabled: "Enable bot", token: "Bot token or app secret", sender: "Allowed sender ID", channel: "Platform", chat: "Conversation ID", appId: "App ID", qr: "Get WeChat login QR code", verify: "Submit code", code: "Verification code", paired: "WeChat authorized. Save to enable the bot.", expired: "The QR code expired. Get a new code.", sessionExpired: "The WeChat connection expired. Scan a new code, then select Save.", wechatSessions: "WeChat sessions", wechatChat: "WeChat chat", wechatReport: "WeChat reimbursement", current: " (active)", legacySession: " (history)",
     provider: "Model provider", model: "Model", variant: "Thinking level", default: "Default", pickProvider: "Select a provider", pickModel: "Select a model", catalogLoading: "Loading models available to your account…", catalogEmpty: "Your account has no available chat models. Connect a provider in Workspace and refresh.", catalogFailed: "Could not load models. Refresh to try again.", missing: "Unavailable", reload: "Refresh model list", loadFailed: "Could not load bot settings. Reopen the page to try again.", unbound: "Scan the QR code with the WeChat account you want to allow.", bound: "Linked account", senderHelp: {
       telegram: "Send the bot a private message from your account and find message.from.id in its Telegram Bot API updates.",
       feishu: "Copy sender.sender_id.open_id (starting with ou_) from a message event received by your Feishu app.",
@@ -75,6 +75,7 @@ export function botPage(base, runtime, locale) {
 <button type="button" id="qr">${labels.qr}</button><img id="code-image" alt="${labels.qr}" hidden>
 <div id="verify" hidden><label class="field">${labels.code}<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
 <button type="button" id="send-code">${labels.verify}</button></div>
+<div id="wechat-history" hidden><h4>${labels.wechatSessions}</h4><ul id="wechat-history-list"></ul></div>
 </section>
 <label id="sender" class="field span-columns">${labels.sender}<input name="sender" autocomplete="off" aria-describedby="sender-help"><small id="sender-help"></small></label>
 <label id="chat" class="field" hidden>${labels.chat}<input name="chat" autocomplete="off"></label>
@@ -228,6 +229,45 @@ export function botPage(base, runtime, locale) {
     document.getElementById("wechat-account").textContent = sender ? text.bound + " · " + sender : text.unbound;
     updateSave();
   }
+  function showWeChatSessions(sessions) {
+    const list = document.getElementById("wechat-history-list");
+    list.replaceChildren();
+    for (const session of sessions) {
+      const row = document.createElement("li");
+      const link = document.createElement("a");
+      const url = new URL(window.__OPENCHAMBER_VOS_BASE__, window.location.origin);
+      url.searchParams.set("session", session.id);
+      link.href = url;
+      link.target = "_parent";
+      link.textContent = (session.number ? session.number + ". " : "") +
+        (session.reimbursement ? text.wechatReport : text.wechatChat) +
+        (session.number ? (session.current ? text.current : "") : text.legacySession);
+      row.append(link);
+      list.append(row);
+    }
+    document.getElementById("wechat-history").hidden = !sessions.length;
+  }
+  async function showLegacyWeChatSessions(sessions, version) {
+    try {
+      const [home, all] = await Promise.all([
+        fetch(runtime + "api/fs/home", { signal: AbortSignal.timeout(8000) }).then(response => response.json()),
+        fetch(runtime + "api/session?limit=100", { signal: AbortSignal.timeout(8000) }).then(response => response.json()),
+      ]);
+      if (version !== configVersion || !home.home) return;
+      const rows = all.data ?? all;
+      if (!Array.isArray(rows)) return;
+      const workspace = home.home + "/workspace";
+      const known = new Set(sessions.map(session => session.id));
+      const legacy = rows.flatMap(session => {
+        if (!session?.id || known.has(session.id)) return [];
+        const dir = session.location?.directory;
+        if (dir?.startsWith(workspace + "/wechat-reimbursements/report-")) return [{ id: session.id, reimbursement: true }];
+        if (dir === workspace && session.title === "wechat") return [{ id: session.id }];
+        return [];
+      });
+      showWeChatSessions([...sessions, ...legacy]);
+    } catch { /* Keep the session links already loaded from this binding. */ }
+  }
   async function load() {
     const version = ++configVersion;
     loaded = false;
@@ -239,6 +279,7 @@ export function botPage(base, runtime, locale) {
     for (const key of ["token", "sender", "chat", "appId"]) field(key).value = "";
     resetPairing();
     showWeChatAccount();
+    showWeChatSessions([]);
     renderProviders();
     document.getElementById("chat").hidden = ["telegram", "wechat", "qq"].includes(channel);
     document.getElementById("appId").hidden = ["telegram", "wechat", "slack", "discord"].includes(channel);
@@ -254,10 +295,12 @@ export function botPage(base, runtime, locale) {
       enabled.checked = config.enabled;
       for (const key of ["sender", "chat", "appId"]) field(key).value = config[key] ?? "";
       showWeChatAccount(config.sender);
+      showWeChatSessions(config.sessions ?? []);
+      if (channel === "wechat") void showLegacyWeChatSessions(config.sessions ?? [], version);
       loaded = true;
       connection.disabled = false;
       modelFields.disabled = false;
-      result.textContent = "";
+      result.textContent = config.sessionExpired ? text.sessionExpired : "";
       renderProviders(config);
     } catch {
       if (version === configVersion) result.textContent = text.loadFailed;

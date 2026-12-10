@@ -32,15 +32,17 @@ IM 机器人在 VOS 模型授权失效时仍可收取消息，并会提示用原
 
 在「设置 → 外观 → 语言」选择「跟随 VOS」或固定语言。语言偏好按账户保存在当前浏览器中。
 
-在工作区打开「设置 → OpenChamber → IM 机器人」。点击 Telegram、飞书、Lark、Discord、Slack、微信、企业微信、钉钉或 QQ 的平台卡片打开配置。切换平台时点击「返回平台」。从下拉列表选择当前 VOS 账户可用的对话模型供应商和模型。有思考档位的模型可以选择「思考级别」，也可保留「默认」。在工作区连接第三方供应商后，点击「刷新模型列表」。微信扫码后自动绑定允许的发送者。其他平台请按「允许的发送者 ID」下方提示取得对应平台 ID。机器人会为每条接收的文本创建 OpenCode 会话。请使用专用机器人和会话。关闭机器人会清除该平台的连接凭据。
+在工作区打开「设置 → OpenChamber → IM 机器人」。点击 Telegram、飞书、Lark、Discord、Slack、微信、企业微信、钉钉或 QQ 的平台卡片打开配置。切换平台时点击「返回平台」。从下拉列表选择当前 VOS 账户可用的对话模型供应商和模型。有思考档位的模型可以选择「思考级别」，也可保留「默认」。在工作区连接第三方供应商后，点击「刷新模型列表」。微信扫码后自动绑定允许的发送者。其他平台请按「允许的发送者 ID」下方提示取得对应平台 ID。微信在选中的会话内继续聊天，其他机器人会为每条接收的文本创建 OpenCode 会话。请使用专用机器人和会话。关闭机器人会清除该平台的连接凭据。
 
 Telegram 填写 BotFather 令牌和私聊发送者的数字 ID，启用前关闭已有的 webhook。飞书和 Lark 填写应用 ID、应用密钥、会话 ID 和发送者 open ID，为应用授予读取会话消息和发送消息的权限，再将机器人加入会话。Discord 填写机器人令牌、频道和发送者的数字 ID，允许查看频道、读取历史和发送消息，按需开启 Message Content。Slack 填写 xoxb 机器人令牌、会话 ID 和成员 ID，授予对应历史读取权限和 chat:write，再将机器人加入会话。
 
 微信通过二维码登录，并按页面提示提交验证码。扫码账户成为允许的发送者。企业微信使用长连接智能机器人，填写 Bot ID、Secret 和允许发消息的 userid。钉钉使用 Stream 模式，填写 Client ID、Client Secret 和发送者 staff ID。企业微信和钉钉可使用私聊或指定专用会话。QQ 填写应用 ID、应用密钥和允许的用户 open ID，支持私聊文本。
 
+在微信机器人私聊发 `/会话` 查看当前绑定下的会话和编号，发 `/切换 2` 继续第 2 个会话，或发 `/新会话` 开始独立聊天。新建的微信聊天和报销会话出现在工作区左栏「聊天」。也可以从「设置 → OpenChamber → IM 机器人 → 微信」的「微信会话」打开当前绑定的会话。旧版会话也会在这里标为「历史」，有编号的会话可从微信切换。切换会话只改变此后微信消息的去向，应用中打开会话供查看。微信连接失效时，重新扫码确认并保存。
+
 POST runtime/<account>/vos-bot/wechat/qr 发起微信配对并返回 id 和 image。向同一路径追加配对 id 并发送 POST 可轮询状态，可选 JSON 字符串 code 传验证码。state 可为 pending、code-required、ready 或 expired。ready 时返回 sender。保存 wechat 渠道时通过 pairing 传配对 id，应用将凭据保存在当前 VOS 账户下。传入无效或过期的 pairing 会返回 400 invalid_bot_settings，请重新获取二维码并配对。省略 pairing 可沿用已保存的绑定。
 
-GET runtime/<account>/vos-bot 返回布尔值 enabled，还会返回已配置的 sender、chat、appId、provider、model 和 variant（均为字符串）。查询参数 channel 可为 telegram、feishu、lark、discord、slack、wechat、wecom、dingtalk 或 qq，默认 telegram。PUT 使用相同路径，须携带同源 Origin、会话 Cookie 和不超过 8 KiB 的 JSON 请求体。enabled 为布尔值，启用时，sender 填对应平台的发送者 ID，provider 和 model 填 OpenCode 标识。variant 可选，填写模型的 OpenCode 档位 ID（1–80 个 ASCII 字母、数字、下划线、点或连字符）。省略或传空字符串使用默认档位。token 填机器人令牌或应用密钥（留空沿用已保存凭据）。飞书、Lark、Discord、Slack 需要 chat，企业微信和钉钉可选填 chat。飞书、Lark、企业微信、钉钉及 QQ 需要 appId。微信用扫码绑定设置账户和凭据。禁用时清除机器人连接。成功返回 {"enabled":true} 或 {"enabled":false}，字段无效返回 400 invalid_bot_settings。账户路径可从认证后的应用页面获取。
+GET runtime/<account>/vos-bot 返回布尔值 enabled，还会返回已配置的 sender、chat、appId、provider、model 和 variant（均为字符串）。查询参数 channel 可为 telegram、feishu、lark、discord、slack、wechat、wecom、dingtalk 或 qq，默认 telegram。PUT 使用相同路径，须携带同源 Origin、会话 Cookie 和不超过 8 KiB 的 JSON 请求体。enabled 为布尔值，启用时，sender 填对应平台的发送者 ID，provider 和 model 填 OpenCode 标识。variant 可选，填写模型的 OpenCode 档位 ID（1–80 个 ASCII 字母、数字、下划线、点或连字符）。省略或传空字符串使用默认档位。token 填机器人令牌或应用密钥（留空沿用已保存凭据）。飞书、Lark、Discord、Slack 需要 chat，企业微信和钉钉可选填 chat。飞书、Lark、企业微信、钉钉及 QQ 需要 appId。微信用扫码绑定设置账户和凭据。禁用时清除机器人连接。成功返回 {"enabled":true} 或 {"enabled":false}，字段无效返回 400 invalid_bot_settings。账户路径可从认证后的应用页面获取。微信渠道还返回 sessionExpired（布尔值，已检测到会话失效时为 true）和 sessions（当前绑定的会话数组，可为空）。数组元素的 id 是 OpenCode 会话 ID，number 是微信切换用的正整数编号，reimbursement 和 current 是布尔值，分别表示报销会话和当前选中。
 
 会话接口接受来自 VOS OAuth2 桥接的可选字符串 refresh_token。启用的机器人可在关闭应用界面后用它刷新授权。
 
@@ -50,7 +52,7 @@ vos-platform 技能还可按当前账户权限使用 V-Lens、Image Studio、Pho
 
 在工作区对话框输入 `@` 并选「报销」，填写报销人、部门、费用类别（研发、生产制造、销售或管理），再上传发票 PDF、票据图片和行程单等附件。报销流程会去重并将佐证材料与计入金额的发票分开。发完票据后说「发完了」，核对识别结果、金额和费用科目，补齐缺项，再选择或发送「确认出单」。下载生成的 Excel 报销单和含原件 ZIP。表格的签字和审批栏留空。项目中的 `reimbursements/` 存放申请、附件和导出结果。
 
-在「设置 → OpenChamber → IM 机器人 → 微信」完成绑定后，在对应微信私聊发送 `/报销`，也可同条消息附上报销信息。随后分批发送附件、补填字段、发送「发完了」，核对预览后发送「确认出单」。机器人在同一会话处理这笔申请，并把可发送的结果以文件卡片回复。微信单文件上限为 10 MiB，超限的结果从工作区的 `wechat-reimbursements/` 目录下载。发送 `/取消报销` 可退出报销模式，已保存的材料可在项目中查看。
+在「设置 → OpenChamber → IM 机器人 → 微信」完成绑定后，在对应微信私聊发送 `/报销`，也可同条消息附上报销信息。随后分批发送附件、补填字段、发送「发完了」，核对预览后发送「确认出单」。机器人在同一会话处理这笔申请，并把可发送的结果以文件卡片回复。微信单文件上限为 10 MiB，超限的结果从应用中对应报销会话的文件面板下载。发送 `/取消报销` 可退出报销模式，已保存的材料可在项目中查看。
 
 可按账户启用 V-Lens、V-Scheduler OCR 或对话模型识别。识别不完整时需以票据原件核对并补齐。微信和网页入口复用 OpenCode 会话与现有 IM 接口，报销没有独立的公开 HTTP API。
 
