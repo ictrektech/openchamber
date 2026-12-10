@@ -6,6 +6,8 @@ Your workspace and conversation data live in the app storage selected at install
 
 In Workspace, click **Thinking** next to the model name, or click **Thinking** on a highlighted row in the model menu. Select a level to use it for the next message. **Default** uses the model or agent default. The picker shows the levels advertised by the selected model. The workspace selection uses the existing OpenCode model reference (providerID, id and optional variant).
 
+If the workspace shows **Could not initialize workspace.** or `runtime_unavailable`, select **Retry** once. The application waits briefly for a starting connection to the account backend. If the error persists, reopen the app from the VOS App Drawer and report the error if it repeats.
+
 ## Panels, notifications, and usage history
 
 In **Settings → General**, set **Panel rail position** to **Bottom** to open panels below the chat. Panels that you moved manually keep their placement. In **Settings → Notifications**, enable **Work looks done** or **Waiting on you** for those agent updates. These controls use the existing app settings.

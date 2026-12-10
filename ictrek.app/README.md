@@ -13,3 +13,5 @@ Workspace and IM bot settings use the current account’s model catalog and mode
 See the [English](src/README.en.md) or [Chinese](src/README.zh-CN.md) user and API guide.
 
 The bundled vos-platform skill uses the current VOS identity for same-device [Gitea and GARM](src/README.en.md#use-gitea-and-garm). Repository issue changes and runner pool switches use the in-app VOS API approval flow. Gitea and GARM are discovered through their standard Docker aliases.
+
+The gateway checks the accepted socket belongs to the current account before sending requests. A new connection can wait briefly for the kernel to expose its owner. If the account backend stays unavailable, use **Retry** in the workspace.
