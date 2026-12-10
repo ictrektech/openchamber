@@ -18,6 +18,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      - name: Verify reimbursement workflow
+        run: |
+          (cd ictrek.app/runtime/skills/reimbursement && sha256sum --check shared.sha256)
+          python3 -m venv "$RUNNER_TEMP/reimbursement-tests"
+          "$RUNNER_TEMP/reimbursement-tests/bin/pip" install --quiet 'openpyxl>=3.1,<4'
+          "$RUNNER_TEMP/reimbursement-tests/bin/python" ictrek.app/runtime/skills/reimbursement/tests/test_reimbursement.py
       - name: Prepare version and credentials
         env:
           FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}

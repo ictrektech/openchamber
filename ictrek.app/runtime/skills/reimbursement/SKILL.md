@@ -22,10 +22,10 @@ python3 /usr/local/lib/openchamber/vos-skills/reimbursement/scripts/reimbursemen
    separate messages. Acknowledge each batch and wait for “发完了” / “All files sent” to review the
    complete batch. The expected count is optional and helps identify missing
    files. Apply the saved OCR preference without asking the user to name an
-   OCR model each time. Then run `status` first. Reuse a matching open report, or run
+   OCR model each time. Then run `status` first. Reuse only the report explicitly associated with this conversation, or run
    `init --applicant "<name>"` and retain the returned ID. Pass `--app <id>`
    to subsequent commands. Department and category default to the user's
-   settings, then to the most recent report. Leave missing values pending.
+   settings. Leave missing values pending. Use `ledger` across projects in this VOS account.
 2. Record each file. Use `add <path> --kind attachment` for itineraries and
    other supporting documents that do not require an invoice row. For invoices:
    - In `cloud` mode, run `text <path>` for PDFs. If the fields are unavailable
@@ -71,13 +71,27 @@ python3 /usr/local/lib/openchamber/vos-skills/reimbursement/scripts/reimbursemen
    subjects, and anything still missing or unrecognized. Save corrections with
    `update --app <id> --header department=<value>` or
    `update --app <id> --row <number> --field subject=<value>`.
+   Consult the bundled `assets/policy.json` for supported expense types and
+   recommended subjects. Pick the report category from the actual purpose.
+   For travel, local transport, overtime and external hospitality, collect the
+   purpose and relevant itinerary or approval documents. Ask for the lodging city
+   tier (`tier1`, `tier2`, `other`) and the confirmed person-days or person-meals
+   for limited expenses. Record known details using `update --app <id> --row <n>
+   --field policy_kind=<key> --field policy_units=<count>` and, for lodging,
+   `--field policy_city_tier=<tier>`. Give split bills for the same purpose and
+   same covered period the same `--field policy_group=<group>`, using the total
+   covered units consistently on every row in that group. Review separately when
+   covered periods overlap only in part. Ask about missing facts.
+   Run `preview --app <id>`, retain the returned `review` value, and include the warnings in the review. A warning
+   does not change the claimed amount. If automatic PDF page counting fails,
+   request the verified total and save it as `--header pages=<total>`.
    Wait for the user's explicit confirmation after presenting the review.
    “发完了” means intake is complete. “确认出单” / “Confirm export” authorizes export after review.
    If a correction changes the reviewed result, show the revised result before exporting.
-4. After confirmation run `fill --app <id> --package`. Share the returned
+4. After confirmation run `fill --app <id> --review <review> --package`. Share the returned
    `path` and `zip_path` as clickable workspace file links. The ZIP includes
    the same company workbook and only the originals admitted to this report.
-   An explicit request for XLSX alone can use `fill --app <id>` instead.
+   An explicit request for XLSX alone can use `fill --app <id> --review <review>` instead.
    In a bound Weixin private chat, OpenChamber uses the two workspace links to
    deliver native file cards after the turn. The same short confirmation is
    sufficient. Do not describe a workspace path as a Weixin download URL or

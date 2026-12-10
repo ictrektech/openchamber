@@ -1,0 +1,56 @@
+{
+  "travel_lodging": {
+    "label": "出差住宿",
+    "subjects": [
+      "差旅费",
+      "专家差旅费"
+    ],
+    "unit": "人·天",
+    "limits": {
+      "tier1": 400,
+      "tier2": 300,
+      "other": 200
+    }
+  },
+  "travel_meal": {
+    "label": "异地工作餐",
+    "subjects": [
+      "差旅费",
+      "专家差旅费"
+    ],
+    "unit": "人·天",
+    "limit": 100
+  },
+  "overtime_transport": {
+    "label": "加班交通",
+    "subjects": [
+      "员工福利费"
+    ],
+    "unit": "人·天",
+    "limit": 100
+  },
+  "overtime_meal": {
+    "label": "加班工作餐",
+    "subjects": [
+      "员工福利费"
+    ],
+    "unit": "人·次",
+    "limit": 50
+  },
+  "local_transport": {
+    "label": "市内办事交通",
+    "subjects": [
+      "交通费"
+    ]
+  },
+  "hospitality": {
+    "label": "外部业务招待",
+    "subjects": [
+      "业务招待费"
+    ],
+    "categories": [
+      "管理",
+      "销售"
+    ]
+  }
+}

@@ -34,11 +34,13 @@ except ImportError:  # pragma: no cover
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 ROOT = Path.cwd() / "reimbursements"
 TEMPLATE = SKILL_ROOT / "assets" / "费用报销单模板一.xlsx"
+POLICY_PATH = SKILL_ROOT / "assets" / "policy.json"
+POLICY_FIELDS = {"policy_kind", "policy_units", "policy_city_tier", "policy_group"}
 ENDPOINT = "/v-lens/api/invoices/extract"
-CONFIG_PATH = Path.home() / ".config" / "openchamber" / "reimbursement.json"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fill_form  # noqa: E402
+from vos_overrides import APP_NAME, CAPABILITY_ENV, CONFIG_PATH  # noqa: E402
 
 
 class WorkflowError(Exception):
@@ -95,8 +97,8 @@ def _model() -> str:
 
 
 class _Lock:
-    def __init__(self, app_dir: Path) -> None:
-        self.path = app_dir / ".lock"
+    def __init__(self, app_dir: Path, name: str = ".lock") -> None:
+        self.path = app_dir / name
         self.handle = None
 
     def __enter__(self):
@@ -111,32 +113,66 @@ class _Lock:
             self.handle.close()
 
 
-def _apps() -> list[Path]:
-    if not ROOT.exists():
+def _apps(root: Path | None = None) -> list[Path]:
+    root = root or ROOT
+    if not root.is_dir():
         return []
     return sorted(
-        (path for path in ROOT.iterdir() if not path.name.startswith(".") and path.is_dir() and (path / "manifest.json").is_file()),
+        (path for path in root.iterdir() if not path.name.startswith(".") and not path.is_symlink()
+         and path.is_dir() and (path / "manifest.json").is_file()),
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
 
 
+def _ledger_lock() -> _Lock:
+    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return _Lock(CONFIG_PATH.parent, "reimbursement-projects.lock")
+
+
+def _ledger_roots() -> list[Path]:
+    path = CONFIG_PATH.with_name("reimbursement-projects.json")
+    current = str(ROOT.resolve())
+    try:
+        roots = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        roots = []
+    except (OSError, ValueError) as error:
+        raise WorkflowError("ledger-unavailable", "无法读取账户报销台账，请检查账户存储") from error
+    if not isinstance(roots, list) or any(not isinstance(item, str) for item in roots):
+        raise WorkflowError("ledger-unavailable", "账户报销台账格式有误")
+    if current not in roots and ROOT.is_dir():
+        roots.append(current)
+        _atomic(path, json.dumps(roots, ensure_ascii=False) + "\n")
+    return [Path(item) for item in roots if Path(item).is_absolute()]
+
+
+def cmd_ledger(args) -> dict:
+    with _ledger_lock():
+        roots = _ledger_roots()
+        results = []
+        for root in roots:
+            for report in _apps(root):
+                try:
+                    manifest = _load(report)
+                except (OSError, ValueError):
+                    continue
+                results.append({
+                    "id": manifest["id"], "project": str(root.parent),
+                    "status": manifest.get("status"), "updated_at": manifest.get("updated_at"),
+                    "exports": manifest.get("exports") or [],
+                })
+    return {"ok": True, "items": sorted(results, key=lambda item: item["updated_at"] or "", reverse=True)}
+
+
 def _resolve_app(explicit: str | None) -> Path:
-    if explicit:
-        app_dir = ROOT / explicit
-        if Path(explicit).name != explicit or explicit.startswith(".") or app_dir.resolve().parent != ROOT.resolve() or not (app_dir / "manifest.json").is_file():
-            raise WorkflowError(
-                "app-not-found",
-                f"找不到报销申请：{explicit}（请在 OpenChamber 当前项目根目录运行）",
-            )
-        return app_dir
-    apps = _apps()
-    if not apps:
-        raise WorkflowError(
-            "no-app",
-            "还没有报销申请，先 init（请先核对 OpenChamber 当前项目）",
-        )
-    return apps[0]
+    if not explicit:
+        raise WorkflowError("app-required", "请用 --app 指定本次报销编号；可先用 status 查看")
+    app_dir = ROOT / explicit
+    if (Path(explicit).name != explicit or explicit.startswith(".")
+            or app_dir.resolve().parent != ROOT.resolve() or not (app_dir / "manifest.json").is_file()):
+        raise WorkflowError("app-not-found", f"当前项目找不到报销申请：{explicit}")
+    return app_dir
 
 
 def _load(app_dir: Path) -> dict:
@@ -222,16 +258,17 @@ def _row(fields: dict, applicant: str) -> dict:
         "tax": _money(fields.get("tax_amount")) if special else "0.00",
         "subject": "",
         "project": "",
+        **{key: fields[key] for key in POLICY_FIELDS if key in fields},
         "special_invoice": special,
         "is_red": bool(fields.get("is_red")) or amount.startswith("-"),
     }
 
 
 def _recognise(path: Path) -> dict:
-    origin = os.environ.get("OPENCHAMBER_VOS_CAPABILITY_URL")
-    credential = os.environ.get("OPENCHAMBER_VOS_CAPABILITY")
+    origin = os.environ.get(f"{CAPABILITY_ENV}_URL")
+    credential = os.environ.get(CAPABILITY_ENV)
     if not origin or not credential:
-        raise WorkflowError("v-lens-unavailable", "请在已登录 VOS 的 openchamber 会话中运行本地识别")
+        raise WorkflowError("v-lens-unavailable", f"请在已登录 VOS 的 {APP_NAME} 会话中运行本地识别")
     if path.stat().st_size > 10 * 1024 * 1024:
         raise WorkflowError("invoice-too-large", "单个发票文件最大为 10 MiB")
     boundary = "----vh" + hashlib.sha256(os.urandom(16)).hexdigest()[:16]
@@ -301,15 +338,20 @@ def _recognise_with_retry(path: Path) -> dict:
 
 
 def _pages(path: Path) -> int:
-    if path.suffix.lower() == ".pdf":
-        try:
-            result = subprocess.run(["pdfinfo", str(path)], capture_output=True, text=True, timeout=10, check=False)
-            match = re.search(r"^Pages:\s+(\d+)$", result.stdout, re.MULTILINE)
-            if match:
-                return max(1, int(match.group(1)))
-        except (FileNotFoundError, subprocess.SubprocessError):
-            pass
-    return 1
+    if path.suffix.lower() != ".pdf":
+        return 1
+    try:
+        result = subprocess.run(
+            ["pdfinfo", str(path)], capture_output=True, text=True, timeout=10,
+            check=True, env={**os.environ, "LC_ALL": "C"},
+        )
+        match = re.search(r"^Pages:\s+(\d+)$", result.stdout, re.MULTILINE)
+        if match and int(match.group(1)) > 0:
+            return int(match.group(1))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    raise WorkflowError("pdf-page-count-unavailable",
+                        f"无法读取 {path.name} 的 PDF 页数，请核对后用 update --app <编号> --header pages=<总页数> 设置")
 
 
 def cmd_init(args) -> dict:
@@ -319,11 +361,6 @@ def cmd_init(args) -> dict:
     config = _config()
     department = (args.department or "").strip() or str(config.get("department") or "").strip()
     category = (args.category or "").strip() or str(config.get("category") or "").strip()
-    history = _history_defaults()
-    if not department:
-        department = history["department"]
-    if not category:
-        category = history["category"]
     pending = [key for key, value in (("department", department), ("category", category)) if not value]
     app_id = f"{dt.date.today():%Y%m%d}-{_slug(applicant)}-{hashlib.sha256(os.urandom(8)).hexdigest()[:6]}"
     app_dir = ROOT / app_id
@@ -354,6 +391,8 @@ def cmd_init(args) -> dict:
         "exports": [],
     }
     _save(app_dir, manifest)
+    with _ledger_lock():
+        _ledger_roots()
     return {
         "ok": True,
         "app": app_id,
@@ -362,23 +401,6 @@ def cmd_init(args) -> dict:
         "category": category or None,
         "pending": pending,
     }
-
-
-def _history_defaults() -> dict:
-    """Department/category from the most recent reimbursement, so repeat
-    filers inherit their last used values."""
-    defaults = {"department": "", "category": ""}
-    for app_dir in _apps():
-        try:
-            form = _load(app_dir).get("form") or {}
-        except (json.JSONDecodeError, OSError, KeyError):
-            continue
-        for key in defaults:
-            if not defaults[key]:
-                defaults[key] = str(form.get(key) or "").strip()
-        if all(defaults.values()):
-            break
-    return defaults
 
 
 def _extract_embedded_fields(path: Path) -> dict:
@@ -393,7 +415,7 @@ def _extract_embedded_fields(path: Path) -> dict:
         match = re.search(r"^(\d+): rai_issuer_[^/\\\r\n]+\.xml$", listing.stdout, re.MULTILINE)
         if not match:
             return {}
-        with tempfile.TemporaryDirectory(prefix="openchamber-rai-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="vos-reimbursement-rai-") as tmp:
             destination = Path(tmp) / "ticket.xml"
             result = subprocess.run(
                 ["pdfdetach", "-save", match[1], "-o", str(destination), str(path.resolve())],
@@ -448,17 +470,17 @@ def cmd_text(args) -> dict:
 
 
 def _scheduler_ocr(image: Path, model: str) -> dict:
-    origin = os.environ.get("OPENCHAMBER_VOS_CAPABILITY_URL")
-    credential = os.environ.get("OPENCHAMBER_VOS_CAPABILITY")
+    origin = os.environ.get(f"{CAPABILITY_ENV}_URL")
+    credential = os.environ.get(CAPABILITY_ENV)
     if not origin or not credential:
-        raise WorkflowError("scheduler-ocr-unavailable", "请在已登录 VOS 的 OpenChamber 会话中调用 Scheduler OCR")
+        raise WorkflowError("scheduler-ocr-unavailable", f"请在已登录 VOS 的 {APP_NAME} 会话中调用 Scheduler OCR")
     supported = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
     media = supported.get(image.suffix.lower())
     if not media:
         raise WorkflowError("ocr-format-unsupported", "Scheduler OCR 支持 PDF、PNG、JPEG 和 WebP")
     if image.stat().st_size > 10 * 1024 * 1024:
         raise WorkflowError("ocr-image-too-large", "OCR 单张图片最大 10 MiB")
-    boundary = "----openchamber-ocr-" + os.urandom(16).hex()
+    boundary = "----vos-reimbursement-ocr-" + os.urandom(16).hex()
     body = b"".join([
         f'--{boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n{model}\r\n'.encode(),
         f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="page{image.suffix.lower()}"\r\n'
@@ -499,7 +521,7 @@ def cmd_ocr(args) -> dict:
         raise WorkflowError("invalid-ocr-page", "PDF 页码从 1 开始，图片只接受第 1 页")
     if source.suffix.lower() != ".pdf":
         return _scheduler_ocr(source, model)
-    with tempfile.TemporaryDirectory(prefix="openchamber-ocr-") as folder:
+    with tempfile.TemporaryDirectory(prefix="vos-reimbursement-ocr-") as folder:
         prefix = Path(folder) / "page"
         image = prefix.with_suffix(".png")
         page = str(args.page)
@@ -515,10 +537,10 @@ def cmd_ocr(args) -> dict:
         return _scheduler_ocr(image, model)
 
 
-def _check_cross_report_duplicate(app_dir: Path, sha: str) -> None:
-    for other_app in _apps():
+def _check_cross_report_duplicate(app_dir: Path, sha: str, invoice_number: str | None) -> None:
+    for other_app in (report for root in _ledger_roots() for report in _apps(root)):
         other = other_app / "manifest.json"
-        if other.parent == app_dir:
+        if other_app.resolve() == app_dir.resolve():
             continue
         try:
             other_manifest = json.loads(other.read_text(encoding="utf-8"))
@@ -529,6 +551,12 @@ def _check_cross_report_duplicate(app_dir: Path, sha: str) -> None:
                 raise WorkflowError(
                     "duplicate-in-other-app",
                     f"该文件已收进申请 {other.parent.name}（材料 {material.get('id')}）；需重开时请确认作废旧单",
+                )
+            if (invoice_number and material.get("kind") == "invoice"
+                    and _electronic_invoice_number(material.get("fields") or {}) == invoice_number):
+                raise WorkflowError(
+                    "duplicate-in-other-app",
+                    f"同一发票号已收进申请 {other_app.name}；换照片或 PDF 也只能登记一次",
                 )
 
 
@@ -580,8 +608,8 @@ def cmd_add(args) -> dict:
                 if material.get("kind") == "invoice" and _electronic_invoice_number(material.get("fields") or {}) == number:
                     return {"ok": True, "app": manifest["id"], "material": material["id"], "duplicate": True}
         # Serialize admission across reports without holding a project lock during OCR.
-        with _Lock(ROOT):
-            _check_cross_report_duplicate(app_dir, sha)
+        with _ledger_lock(), _Lock(ROOT):
+            _check_cross_report_duplicate(app_dir, sha, number)
             material_id = f"m{len(manifest['materials']) + 1}"
             stored = app_dir / "materials" / f"{sha[:16]}_{_sanitize(source.name)}"
             shutil.copyfile(source, stored)
@@ -613,13 +641,17 @@ def cmd_update(args) -> dict:
             form[key] = value or None
             if key in {"department", "category"} and value.strip():
                 form["pending"] = [item for item in form.get("pending", []) if item != key]
-        if args.row is not None:
-            index = args.row - 1
+        if args.field and not args.row:
+            raise WorkflowError("row-required", "--field 要配合 --row 使用")
+        if args.row and len(args.row) != 1:
+            raise WorkflowError("multiple-rows", "每次 update 只接受一个 --row")
+        if args.row:
+            index = args.row[0] - 1
             if index < 0 or index >= len(form["rows"]):
-                raise WorkflowError("row-out-of-range", f"没有第 {args.row} 行")
+                raise WorkflowError("row-out-of-range", f"没有第 {args.row[0]} 行")
             for item in args.field or []:
                 key, _, value = item.partition("=")
-                if key not in form["rows"][index]:
+                if key not in form["rows"][index] and key not in POLICY_FIELDS:
                     raise WorkflowError("unknown-field", f"不支持的明细字段：{key}")
                 if key in {"special_invoice", "is_red"}:
                     if value.lower() not in {"true", "false"}:
@@ -678,26 +710,98 @@ def _pack_report(app_dir: Path, output: Path, archive: Path, materials: list[dic
         Path(temp).unlink(missing_ok=True)
 
 
+def _policy_warnings(payload: dict) -> list[str]:
+    rules = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+    warnings = []
+    limits = {}
+    for index, row in enumerate(payload["rows"], 1):
+        kind = row.get("policy_kind")
+        if not kind:
+            continue
+        prefix = f"第 {index} 行"
+        tier = row.get("policy_city_tier")
+        group = row.get("policy_group")
+        if not isinstance(kind, str) or any(value and not isinstance(value, str) for value in (tier, group)):
+            warnings.append(f"{prefix}费用类型、城市档次或合并分组格式有误")
+            continue
+        rule = rules.get(kind)
+        if not rule:
+            warnings.append(f"{prefix}费用类型无法核验：{kind}")
+            continue
+        if row.get("subject") not in rule["subjects"]:
+            warnings.append(f"{prefix}{rule['label']}建议科目：{'、'.join(rule['subjects'])}")
+        if rule.get("categories") and payload["category"] not in rule["categories"]:
+            warnings.append(f"{prefix}{rule['label']}建议类别：{'、'.join(rule['categories'])}")
+        if "limit" not in rule and "limits" not in rule:
+            continue
+        limit = rule["limits"].get(tier) if "limits" in rule else rule["limit"]
+        try:
+            units = Decimal(str(row.get("policy_units", "")))
+            if not units.is_finite() or units < 1 or units != units.to_integral_value():
+                units = None
+        except InvalidOperation:
+            units = None
+        if limit is None or units is None:
+            warnings.append(f"{prefix}{rule['label']}缺少城市档次或{rule['unit']}数，暂无法校验限额")
+            continue
+        threshold = Decimal(limit) * units
+        amount = Decimal(_money(row["amount"]))
+        key = (kind, group) if group else (kind, index)
+        entries = limits.setdefault(key, [])
+        entries.append((index, rule["label"], tier, units, threshold, amount))
+    for entries in limits.values():
+        numbers = "、".join(str(entry[0]) for entry in entries)
+        _, label, tier, units, threshold, _ = entries[0]
+        if any(entry[2:4] != (tier, units) for entry in entries):
+            warnings.append(f"第 {numbers} 行{label}的合并限额条件不一致，请核对人次和城市档次")
+        elif sum(entry[5] for entry in entries) > threshold:
+            warnings.append(f"第 {numbers} 行{label}合计超过参考限额 {threshold:.2f} 元，请核对审批要求")
+    return warnings
+
+
+def _form_payload(app_dir: Path, manifest: dict) -> dict:
+    form = manifest["form"]
+    if not form["rows"]:
+        raise WorkflowError("no-rows", "还没有明细行")
+    if not form.get("department"):
+        raise WorkflowError("missing-department", "请先确认报销部门")
+    if not form.get("category"):
+        raise WorkflowError("missing-category", "还没有确认类别（init 时记在 pending 里，先向用户合并确认）")
+    pages = form.get("pages") or sum(_pages(app_dir / material["file"]) for material in manifest["materials"])
+    return {
+        "department": form.get("department") or manifest.get("department") or "",
+        "category": form.get("category") or "",
+        "applicant": form.get("applicant") or manifest.get("applicant") or "",
+        "filler": form.get("filler") or form.get("applicant") or "",
+        "fill_date": form.get("fill_date") or dt.date.today().isoformat(),
+        "pages": pages,
+        "loan": form.get("loan") or "0.00",
+        "rows": form["rows"],
+    }
+
+
 def cmd_fill(args) -> dict:
     app_dir = _resolve_app(args.app)
     with _Lock(app_dir):
         manifest = _load(app_dir)
-        form = manifest["form"]
-        if not form["rows"]:
-            raise WorkflowError("no-rows", "还没有明细行")
-        if not form.get("category"):
-            raise WorkflowError("missing-category", "还没有确认类别（init 时记在 pending 里，先向用户合并确认）")
-        pages = form.get("pages") or sum(_pages(app_dir / material["file"]) for material in manifest["materials"])
-        payload = {
-            "department": form.get("department") or manifest.get("department") or "",
-            "category": form.get("category") or "",
-            "applicant": form.get("applicant") or manifest.get("applicant") or "",
-            "filler": form.get("filler") or form.get("applicant") or "",
-            "fill_date": form.get("fill_date") or dt.date.today().isoformat(),
-            "pages": pages,
-            "loan": form.get("loan") or "0.00",
-            "rows": form["rows"],
-        }
+        payload = _form_payload(app_dir, manifest)
+        review = hashlib.sha256(json.dumps(
+            [manifest["id"], payload, manifest["materials"], POLICY_PATH.read_text(encoding="utf-8")],
+            ensure_ascii=False, sort_keys=True,
+        ).encode()).hexdigest()
+        warnings = _policy_warnings(payload)
+        if getattr(args, "preview", False):
+            with tempfile.TemporaryDirectory(prefix="reimbursement-preview-") as folder:
+                input_file = Path(folder) / "input.json"
+                input_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+                try:
+                    receipt = fill_form.fill(input_file, input_file, TEMPLATE, check_only=True)
+                except fill_form.FormError as error:
+                    raise WorkflowError(error.code, error.message) from error
+            receipt["warnings"].extend(warnings)
+            return {"ok": True, "app": manifest["id"], "review": review, "receipt": receipt}
+        if args.review != review:
+            raise WorkflowError("review-required", "请用 preview 核对最新明细，用户确认后传入返回的 --review")
         input_path = app_dir / "input.json"
         _atomic(input_path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
         output = app_dir / "out" / f"{_sanitize(payload['applicant'])}_{_sanitize(payload['category'])}_{dt.date.today():%Y%m%d}_费用报销单.xlsx"
@@ -713,8 +817,8 @@ def cmd_fill(args) -> dict:
             receipt = fill_form.fill(input_path, output, TEMPLATE)
         except fill_form.FormError as error:
             raise WorkflowError(error.code, error.message) from error
+        receipt["warnings"].extend(warnings)
         manifest["status"] = "filled"
-        manifest["form"]["pages"] = pages
         record = {"path": str(output.relative_to(app_dir)), "created_at": _now(), "sha256": _sha256(output)}
         manifest["exports"].append(record)
         result = {"ok": True, "app": manifest["id"], "path": str(output), "receipt": receipt}
@@ -774,7 +878,7 @@ def cmd_discard(args) -> dict:
     """Void one application: move it into ROOT/.archive so its tickets no
     longer block a fresh add, without destroying anything."""
     app_dir = _resolve_app(args.app)
-    with _Lock(app_dir), _Lock(ROOT):
+    with _Lock(app_dir), _ledger_lock(), _Lock(ROOT):
         archive = ROOT / ".archive"
         archive.mkdir(exist_ok=True)
         target = archive / app_dir.name
@@ -784,10 +888,25 @@ def cmd_discard(args) -> dict:
         return {"ok": True, "discarded": app_dir.name, "archive": str(target)}
 
 
+def _missing(form: dict) -> list[str]:
+    """Fields ``fill`` would refuse, so one ``status`` call lists every question."""
+    missing = []
+    if not form.get("department"):
+        missing.append("department")
+    if not form.get("category"):
+        missing.append("category")
+    for number, row in enumerate(form.get("rows") or [], start=1):
+        if not str(row.get("subject") or "").strip():
+            missing.append(f"row-{number}-subject")
+    return missing
+
+
 def cmd_status(args) -> dict:
-    """Everything an agent needs before touching invoices: config, apps, and
-    the latest application's form — one call instead of three probes."""
+    """List project reports without selecting any of them."""
     config = _config()
+    if ROOT.is_dir():
+        with _ledger_lock():
+            _ledger_roots()
     apps = []
     for app_dir in _apps():
         try:
@@ -795,14 +914,17 @@ def cmd_status(args) -> dict:
         except (json.JSONDecodeError, OSError) as error:
             apps.append({"id": app_dir.name, "error": str(error)})
             continue
+        form = manifest.get("form") or {}
         apps.append({
             "id": manifest["id"],
             "status": manifest.get("status"),
             "applicant": manifest.get("applicant"),
-            "category": manifest.get("category"),
+            "department": form.get("department") or manifest.get("department"),
+            "category": form.get("category") or manifest.get("category"),
             "materials": len(manifest.get("materials") or []),
             "rows": len((manifest.get("form") or {}).get("rows") or []),
-            "pending": (manifest.get("form") or {}).get("pending") or [],
+            "pending": form.get("pending") or [],
+            "missing": _missing(form),
             "updated_at": manifest.get("updated_at"),
         })
     return {
@@ -851,13 +973,16 @@ def main(argv: list[str] | None = None) -> int:
     update = sub.add_parser("update")
     update.add_argument("--app")
     update.add_argument("--header", action="append")
-    update.add_argument("--row", type=int)
+    update.add_argument("--row", type=int, action="append")
     update.add_argument("--field", action="append")
     update.add_argument("--remove-row", type=int, action="append")
     update.set_defaults(handler=cmd_update)
 
     listing = sub.add_parser("list")
     listing.set_defaults(handler=cmd_list)
+
+    ledger = sub.add_parser("ledger", help="查看当前 VOS 账户已登记项目的报销记录")
+    ledger.set_defaults(handler=cmd_ledger)
 
     subjects = sub.add_parser("subjects", help="打印模板允许的报销科目清单")
     subjects.set_defaults(handler=cmd_subjects)
@@ -889,8 +1014,13 @@ def main(argv: list[str] | None = None) -> int:
 
     fill = sub.add_parser("fill")
     fill.add_argument("--app")
+    fill.add_argument("--review", help="核对无误后使用 preview 返回的校验值")
     fill.add_argument("--package", action="store_true", help="同时生成包含报销表和本单原件的 ZIP")
-    fill.set_defaults(handler=cmd_fill)
+    fill.set_defaults(handler=cmd_fill, preview=False)
+
+    preview = sub.add_parser("preview", help="核验表格与制度提示，不生成文件")
+    preview.add_argument("--app")
+    preview.set_defaults(handler=cmd_fill, preview=True, package=False)
 
     args = parser.parse_args(argv)
     try:

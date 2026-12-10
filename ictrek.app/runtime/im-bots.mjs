@@ -220,17 +220,21 @@ async function reply(channel, transport, settings, message, connection) {
         return (record.content ?? row.parts ?? record.parts ?? []).filter(part => part.type === "text").map(part => part.text);
       }).join("\n");
       if (!result) throw new Error("No text reply");
-      if (reimbursement) {
-        const latest = await currentSettings(channel);
-        if (!latest.enabled || latest.sender !== settings.sender || botConnection(latest) !== connection) return;
-      }
+      const latest = reimbursement ? await currentSettings(channel) : settings;
+      if (reimbursement && (!latest.enabled || latest.sender !== settings.sender || botConnection(latest) !== connection)) return;
       for (const [index, part] of (result.match(/[\s\S]{1,1700}/gu) ?? []).slice(0, channel === "qq" ? 4 : undefined).entries()) {
         await transport.send(settings, message.chat, part, index);
       }
       if (confirmed) {
         const { approved, oversized } = await reimbursementExports(directory, result);
         for (const file of approved) await transport.sendFile(settings, message.chat, file);
-        if (oversized) await transport.send(settings, message.chat, "有文件超过微信单文件 10 MiB 上限，请从 OpenChamber 中对应报销会话的文件面板下载。");
+        if (oversized) {
+          const title = session?.number ? `「微信报销 ${session.number}」` : "本次微信报销会话";
+          await transport.send(settings, message.chat, [
+            `有文件超过微信单文件 10 MiB 上限。请用原 VOS 账户打开 OpenChamber，在${title}的文件面板下载。`,
+            latest.appUrl,
+          ].filter(Boolean).join("\n"));
+        }
         if (approved.length || oversized) {
           delete state.current;
           await writeWechatSessions(wechatSessionsFile, state);

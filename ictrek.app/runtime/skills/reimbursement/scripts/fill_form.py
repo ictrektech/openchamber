@@ -23,10 +23,11 @@ from xml.sax.saxutils import escape
 import openpyxl
 
 DEFAULT_TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "费用报销单模板一.xlsx"
-# The first visible tab is the form. Keep the spare copy and paste example.
+# The template ships three sheets; the middle one is the form this skill fills
+# (the other two are a spare copy and a paste example).
 SHEET = "报销单模板一 (3)"
 # 人民币大写格：模板里是 TEXT([DBNum2]) 公式，LibreOffice 系预览渲染不了；
-# fill 把它替换成静态大写文本，是唯一允许改动的公式格。
+# fill 把它替换成静态大写文本，汇总区同样写入静态值，供只读预览显示。
 UPPER_CELL = "I26"
 MAX_ROWS = 20
 ROW_FIRST = 5
@@ -165,14 +166,20 @@ def subjects(template_path: Path = DEFAULT_TEMPLATE) -> list[str]:
     return _list_validation(workbook[SHEET], "K5")
 
 
+def _unknown(code: str, value: str, label: str, allowed: list[str] | None = None) -> FormError:
+    hint = f"可选：{'、'.join(allowed)}" if allowed else "用 subjects 查看可选值"
+    return FormError(code, f"{label}不在模板里：{value!r}；{hint}")
+
 def _validate(payload: dict, ws) -> tuple[list[dict], dict, list[str]]:
-    categories = _list_validation(ws, "M2")
-    subjects = _list_validation(ws, "K5")
-    if not categories or not subjects:
+    categories_list = _list_validation(ws, "M2")
+    subjects_list = _list_validation(ws, "K5")
+    if not categories_list or not subjects_list:
         raise FormError("template-invalid", "模板缺少类别或科目数据验证")
     category = str(payload.get("category") or "").strip()
-    if category not in categories:
-        raise FormError("invalid-category", f"类别必须是：{'、'.join(categories)}")
+    if not category:
+        raise FormError("missing-category", "还没填类别")
+    if category not in categories_list:
+        raise _unknown("invalid-category", category, "类别", categories_list)
 
     raw_rows = payload.get("rows")
     if not isinstance(raw_rows, list) or not raw_rows:
@@ -195,8 +202,10 @@ def _validate(payload: dict, ws) -> tuple[list[dict], dict, list[str]]:
         if not summary:
             raise FormError("missing-summary", f"{label} 缺少摘要")
         subject = str(raw.get("subject") or "").strip()
-        if subject not in subjects:
-            raise FormError("invalid-subject", f"{label} 科目不在模板列表内：{subject!r}")
+        if not subject:
+            raise FormError("missing-subject", f"{label}还没填科目")
+        if subject not in subjects_list:
+            raise _unknown("invalid-subject", subject, f"{label} 科目")
         amount = _decimal(raw.get("amount"), f"{label}金额")
         if amount < 0 and not raw.get("is_red"):
             raise FormError("negative-amount", f"{label} 负数金额需要标记红字发票")
@@ -230,6 +239,8 @@ def _validate(payload: dict, ws) -> tuple[list[dict], dict, list[str]]:
     except (TypeError, ValueError) as error:
         raise FormError("invalid-pages", "附件页数须为整数") from error
     if pages <= 0:
+        raise FormError("invalid-pages", "附件页数必须大于 0")
+    if int(pages) <= 0:
         raise FormError("invalid-pages", "附件页数必须大于 0")
     if int(pages) < len(rows):
         warnings.append(f"附件页数（{pages}）少于明细行数（{len(rows)}）")
@@ -341,6 +352,78 @@ def _activate_sheet(xml: str, sheet_name: str) -> str:
     return re.sub(r"<workbookView ", f'<workbookView activeTab="{index}" ', xml, count=1)
 
 
+def _hide_other_sheets(xml: str, keep: str) -> str:
+    """Leave only the filled sheet visible.
+
+    The template also carries a blank spare copy and a paste example; opening
+    the blank copy makes a filled form look empty.
+    """
+
+    def hide(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        if f'name="{keep}"' in tag:
+            return tag
+        if 'state="' in tag:
+            return re.sub(r'state="[^"]*"', 'state="hidden"', tag)
+        return tag.replace("/>", ' state="hidden"/>')
+
+    sheet_tags = re.findall(r"<sheet\b[^>]*/>", xml)
+    visible = next(index for index, tag in enumerate(sheet_tags) if f'name="{keep}"' in tag)
+    xml = re.sub(r"<sheet\b[^>]*/>", hide, xml)
+
+    # LibreOffice includes hidden sheets in PDF output when their print area exists.
+    def keep_print_area(match: re.Match[str]) -> str:
+        sheet = re.search(r'\blocalSheetId="(\d+)"', match.group(0))
+        return match.group(0) if not sheet or int(sheet.group(1)) == visible else ""
+
+    return re.sub(r'<definedName\b(?=[^>]*\bname="_xlnm\.Print_Area")[^>]*>[^<]*</definedName>',
+                  keep_print_area, xml)
+
+
+def _summary_values(rows: list[dict], totals: dict) -> dict[str, str | float]:
+    """Totals, settlement and per-subject/per-person sums written as values.
+
+    The template ships these cells as formulas with an empty result cache, which
+    read-only previewers cannot evaluate. The form is delivered as-is, so the
+    values are written directly instead of relying on recalculation.
+    """
+    values: dict[str, str | float] = dict.fromkeys(SUMMARY_CELLS, "")
+    amount = totals["amount"]
+    tax = totals["tax"]
+    values["I25"] = float(amount)
+    values["J25"] = float(tax) if tax else ""
+    values["A26"] = totals["settlement"]
+    values["C26"] = float(totals["settlement_amount"])
+
+    subject_order: list[str] = []
+    subject_totals: dict[str, Decimal] = {}
+    person_order: list[str] = []
+    person_totals: dict[str, Decimal] = {}
+    for row in rows:
+        subject = row["subject"]
+        if subject not in subject_totals:
+            subject_order.append(subject)
+            subject_totals[subject] = Decimal("0")
+        subject_totals[subject] += row["amount"] - (row["tax"] or Decimal("0"))
+        who = row["applicant"]
+        if who not in person_totals:
+            person_order.append(who)
+            person_totals[who] = Decimal("0")
+        person_totals[who] += row["amount"]
+    for offset, subject in enumerate(subject_order[:6]):
+        values[f"B{28 + offset}"] = subject
+        values[f"C{28 + offset}"] = float(subject_totals[subject])
+    for offset, who in enumerate(person_order[:6]):
+        values[f"F{28 + offset}"] = who
+        values[f"G{28 + offset}"] = float(person_totals[who])
+    return values
+
+
+SUMMARY_CELLS = ("I25", "J25", "A26", "C26") + tuple(
+    f"{column}{row}" for column in ("B", "C", "F", "G") for row in range(28, 34)
+)
+
+
 def _write_package(template_path: Path, out_path: Path, payload: dict, rows: list[dict], totals: dict) -> None:
     """Assemble the output by copying every template entry byte-for-byte and
     editing only the filled worksheet plus the active tab. Styles, drawings,
@@ -355,14 +438,18 @@ def _write_package(template_path: Path, out_path: Path, payload: dict, rows: lis
     filled = template_xml
     for ref, value in values.items():
         filled = _set_cell(filled, ref, value)
+    for ref, value in _summary_values(rows, totals).items():
+        filled = _set_cell(filled, ref, value)
     before = _formulas(template_xml)
     after = _formulas(filled)
-    before.pop(UPPER_CELL, None)
-    after.pop(UPPER_CELL, None)
+    for ref in (UPPER_CELL, *SUMMARY_CELLS):
+        before.pop(ref, None)
+        after.pop(ref, None)
     if before != after:
         raise FormError("formula-changed", "填表改动了模板公式，已中止")
     entries[sheet_path] = filled.encode("utf-8")
-    entries["xl/workbook.xml"] = _activate_sheet(entries["xl/workbook.xml"].decode("utf-8"), SHEET).encode("utf-8")
+    workbook_xml = _activate_sheet(entries["xl/workbook.xml"].decode("utf-8"), SHEET)
+    entries["xl/workbook.xml"] = _hide_other_sheets(workbook_xml, SHEET).encode("utf-8")
     # The template's shared "none" fill may be serialised as a bare
     # <patternFill/>; LibreOffice-based viewers such as V-Office render the
     # missing patternType as a solid black fill. Normalise it defensively.

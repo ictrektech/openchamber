@@ -470,6 +470,7 @@ const web = createServer(async (req, res) => {
       const settings = validateBotSettings(input, previous, botChannel, paired);
       if (!settings) return json(res, 400, { error: "invalid_bot_settings" });
       if (sessionFor(req)?.record.subject !== session.record.subject) return json(res, 401, { error: "vos_session_required" });
+      if (settings.enabled && botChannel === "wechat") settings.vosOrigin = session.origin;
       await writeBotSettings(session.record.account, settings, botChannel);
       if (settings.enabled) {
         rememberBotSession(session);
@@ -593,7 +594,10 @@ const capabilities = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/im-bot/config") {
       const channel = url.searchParams.get("channel");
       if (!botChannels.includes(channel)) return json(res, 404, { error: "not_found" });
-      return json(res, 200, await readBotSettings(runtime.record.account, channel));
+      const settings = await readBotSettings(runtime.record.account, channel);
+      const origin = upstreamSession(runtime)?.origin ?? settings.vosOrigin;
+      const appUrl = origin ? new URL("/#/app/app-drawer/com.ictrek.openchamber/openchamber", origin).href : undefined;
+      return json(res, 200, { ...settings, appUrl });
     }
     if (req.method === "POST" && url.pathname === "/im-bot/wechat-status") {
       const input = await readSmallJson(req, 1024);
