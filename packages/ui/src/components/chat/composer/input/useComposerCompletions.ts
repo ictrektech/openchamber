@@ -116,7 +116,7 @@ export function useComposerCompletions({
     });
 
     const handleSkillSelect = useStableHandler((skillName: string) => {
-        replaceTypedToken((text) => lastPrefixSigilIndex(text, '$'), `$${skillName} `);
+        replaceTypedToken((text) => openAutocomplete === 'mention' ? text.lastIndexOf('@') : lastPrefixSigilIndex(text, '$'), `$${skillName} `);
     });
 
     const handleSnippetSelect = useStableHandler((_snippet: unknown, trigger: string) => {

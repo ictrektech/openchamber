@@ -1,4 +1,5 @@
 import { isString } from "./json-types.mjs";
+import { reimbursementMaterials, uploadWechatFile } from "./wechat-files.mjs";
 import { randomInt, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 
@@ -115,23 +116,36 @@ async function botRequest(settings, method, body) {
   });
 }
 
+function sendItem(settings, chat, item) {
+  return botRequest(settings, "sendmessage", { msg: {
+    from_user_id: settings.appId, to_user_id: chat.id, client_id: randomUUID(),
+    message_type: 2, message_state: 2, context_token: chat.context,
+    item_list: [item],
+  } });
+}
+
 export const wechat = {
   async read(settings, cursor) {
     const payload = await botRequest(settings, "getupdates", { get_updates_buf: cursor ?? "" });
     const next = payload.get_updates_buf ?? cursor;
-    const messages = (payload.msgs ?? []).map(message => ({
-      cursor: next,
-      sender: message.message_type === 1 ? message.from_user_id : undefined,
-      chat: { id: message.from_user_id, context: message.context_token },
-      text: (message.item_list ?? []).filter(item => item.type === 1).map(item => item.text_item?.text ?? "").join("\n"),
-    }));
+    const messages = (payload.msgs ?? []).map(message => {
+      const materials = reimbursementMaterials(message.item_list);
+      return {
+        cursor: next,
+        sender: message.message_type === 1 && !message.group_id ? message.from_user_id : undefined,
+        chat: { id: message.from_user_id, context: message.context_token },
+        text: (message.item_list ?? []).filter(item => item.type === 1).map(item => item.text_item?.text ?? "").join("\n"),
+        ...(materials.length > 0 ? { materials } : undefined),
+      };
+    });
     return messages.length ? messages : [{ cursor: next }];
   },
   async send(settings, chat, text) {
-    await botRequest(settings, "sendmessage", { msg: {
-      from_user_id: settings.appId, to_user_id: chat.id, client_id: randomUUID(),
-      message_type: 2, message_state: 2, context_token: chat.context,
-      item_list: [{ type: 1, text_item: { text } }],
-    } });
+    await sendItem(settings, chat, { type: 1, text_item: { text } });
+  },
+  async sendFile(settings, chat, file) {
+    if (chat.id !== settings.sender || !chat.context) throw new Error("WeChat file delivery requires the linked private chat");
+    const item = await uploadWechatFile(file, chat.id, body => botRequest(settings, "getuploadurl", body));
+    await sendItem(settings, chat, item);
   },
 };

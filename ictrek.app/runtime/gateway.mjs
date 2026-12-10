@@ -551,7 +551,7 @@ const audioPaths = new Map([
   ["GET", new Set(["/v1/audio/placements"])],
   ["POST", new Set(["/v1/audio/transcriptions", "/v1/audio/compute/transcriptions", "/v1/audio/speech"])],
 ]);
-const inferencePaths = new Set(["/v1/chat/completions", "/v1/responses", "/v1/messages"]);
+const inferencePaths = new Set(["/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/ocr"]);
 const hybragReadPaths = /^\/api\/v1\/(?:knowledge-bases(?:\/[a-zA-Z0-9_-]+(?:\/knowledge(?:\/folders)?)?)?|knowledge\/[a-zA-Z0-9_-]+(?:\/preview)?|chunks\/[a-zA-Z0-9_-]+|models)$/;
 
 async function getHybragToken(runtime, vosToken) {
@@ -710,7 +710,7 @@ const capabilities = createServer(async (req, res) => {
     const reply = {
       "content-type": response.headers.get("content-type") ?? "application/json", "cache-control": "no-store",
     };
-    for (const name of ["content-disposition", "etag", "last-modified", "x-voffice-token"]) {
+    for (const name of ["content-disposition", "etag", "last-modified", "x-voffice-token", "x-vscheduler-auto-model"]) {
       const value = response.headers.get(name);
       if (value) reply[name] = value;
     }

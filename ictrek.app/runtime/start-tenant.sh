@@ -4,7 +4,7 @@ distribution=/usr/local/lib/openchamber
 umask 077
 export PATH="/usr/local/office-python/bin:$PATH"
 mkdir -p "$HOME/workspace" "$XDG_CONFIG_HOME/opencode/skills"
-for skill in vos-platform office-documents; do
+for skill in vos-platform office-documents reimbursement; do
   ln -sfn "$distribution/vos-skills/$skill" "$XDG_CONFIG_HOME/opencode/skills/$skill"
 done
 node "$distribution/vos/model-config.mjs"

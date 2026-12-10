@@ -91,7 +91,7 @@ FROM runtime AS vos
 USER root
 RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
   && apt-get update -o APT::Update::Error-Mode=any && apt-get install -y --no-install-recommends \
-  curl iproute2 iptables nftables tini util-linux \
+  curl iproute2 iptables nftables poppler-utils tini util-linux \
   python3-docx python3-openpyxl python3-pypdf python3-venv \
   python3-lxml python3-pil python3-typing-extensions python3-xlsxwriter \
   && rm -rf /var/lib/apt/lists/* \

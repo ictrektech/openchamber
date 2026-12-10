@@ -114,6 +114,7 @@ function AutocompletePopup(props: ComposerAutocompletePopupsProps & { open: Auto
                 <FileMentionAutocomplete
                     ref={props.mentionRef}
                     searchQuery={query}
+                    onReimbursementSelect={() => props.onSkillSelect('reimbursement')}
                     onFileSelect={props.onFileSelect}
                     onAgentSelect={props.onAgentSelect}
                     onSessionSelect={props.onSessionSelect}

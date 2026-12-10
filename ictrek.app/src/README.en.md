@@ -46,6 +46,14 @@ The session endpoint accepts an optional refresh_token string from the VOS OAuth
 
 The vos-platform skill also supports the account's V-Lens, Image Studio, PhotoCraft, AI Album, and V-Scheduler audio routes when those services are available. Invoke vos-call GET /platform/v1000/openapi.json to inspect the VOS platform API. Use --upload field=path and --field name=value for multipart uploads or --output path to save a response.
 
+## Expense reimbursement
+
+Type `@` in the workspace composer and select **Reimbursement**. Enter the applicant, department, and expense category (R&D, manufacturing, sales, or administration), then attach invoice PDFs, receipt images, and supporting documents such as itineraries. The workflow detects duplicates and keeps supporting documents separate from billed invoice rows. Say “All files sent”, check the recognized fields, totals, and expense subjects, then choose or send “Confirm export”. Download the Excel workbook and the ZIP containing the originals. Approval and signature fields remain blank. Reports, materials, and exports are stored in the project’s `reimbursements/` directory.
+
+After linking a bot in **Settings → OpenChamber → IM bots → WeChat**, send `/报销` or `/reimburse` in the linked private chat. The command may include the applicant and other report details. Send attachments and corrections in the same chat, then send “All files sent” and review the preview before sending “Confirm export”. The bot sends eligible exports as WeChat file cards. WeChat accepts up to 10 MiB per file. Download larger exports from the workspace’s `wechat-reimbursements/` directory. Use `/cancel-reimbursement` to leave reimbursement mode and keep the saved materials.
+
+Choose V-Lens, V-Scheduler OCR, or model-based recognition in your account. Check incomplete results against the originals. The workspace and WeChat use existing session and IM interfaces. Reimbursement has no separate public HTTP endpoint.
+
 ## Voice input
 
 Open **Settings → Voice**, enable dictation, and choose **V-Scheduler ASR**. The list shows transcription models available to your current VOS account. **Automatic model** uses the first available model. Choose a model to pin it, or choose **Use configured provider** to use your local or custom transcription settings. Click the microphone beside the composer to dictate. If a selected model is unavailable, reopen Voice settings and select another model. A browser microphone grant is required.
