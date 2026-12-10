@@ -73,7 +73,7 @@ function PermissionModeButton(props: PermissionAutoAcceptButtonProps) {
             className={cn(
                 footerIconButtonClass,
                 'rounded-md hover:bg-transparent',
-                !isInteractive && 'opacity-30',
+                (!isInteractive || Boolean(modesLock)) && 'opacity-30',
             )}
             onMouseDown={(event) => {
                 event.preventDefault();

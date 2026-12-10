@@ -6,6 +6,20 @@
 
 在工作区点击模型旁的「思考」，也可打开模型列表后点击对应模型行的「思考」。选定档位后，下一条消息使用该档位。「默认」使用模型或智能体的默认设置。档位由所选模型提供。工作区沿用 OpenCode 的模型引用（providerID、id 和可选的 variant）。
 
+## 面板、通知和用量历史
+
+在「设置 → 通用」将「面板侧栏位置」设为「底部」，可在对话下方打开面板。手动移动过的面板保留原位置。在「设置 → 通知」启用「工作似乎已完成」或「智能体正在等你」，接收相应的智能体通知。这些选项沿用应用设置接口。
+
+打开「设置 → 用量」查看「历史」。可按天或周查看总量，并按供应商、模型或项目分组。删除会话后，已保存的统计仍会保留在当前 VOS 账户的应用存储中。界面的估算费用独立于 API 返回的已记录费用。
+
+### 用量历史 API
+
+使用当前 VOS 会话 Cookie 和账户运行时前缀 `/app/com.ictrek.openchamber/runtime/<account>/`。**GET `api/usage-history`** 读取已保存的统计。可选查询参数 `from` 和 `to` 均为 `YYYY-MM-DD` 格式的字符串，按历史记录时区匹配，包含边界日期，省略时不设对应边界。结果按日期排序，无分页。**POST `api/usage-history/sync`** 请求刷新，带同源 `Origin`，无需请求体。已有刷新时等待同一次刷新，一分钟内已成功时复用结果。单个项目刷新失败时返回 200，`error` 为非空字符串。下一次刷新会重试该项目，其他项目的统计会保留。
+
+两个接口成功时返回 HTTP 200 和 JSON，包含 `syncedAt`（最近一次同步的 Unix 毫秒时间戳或 null）、`syncing`（布尔值）和 `error`（最近一次同步错误的字符串或 null）。GET 还返回字符串 `timeZone` 以及 `projects` 和 `days` 数组，无数据时返回空数组。项目包含字符串 `key`、`path`，可为 null 的字符串 `name`，及字符串数组 `opencodeProjectIDs`。每日数据包含 `date` 日期和 `project` 项目键、数值 `sessions`、`subagents`、`prompts`、`steps`，以及 `models` 数组和 `unattributed` 对象。模型条目包含字符串 `providerID`、`modelID`，可为 null 的字符串 `variant`，数值 `steps`、`cost` 及 `tokens` 对象。`unattributed` 包含同样的 `cost` 和 `tokens` 字段，表示未归入模型的用量。`cost` 为已记录的美元费用。`tokens` 的 `input`、`output`、`reasoning`、`cacheRead`、`cacheWrite` 均为非负用量。
+
+错误响应包含字符串 `error`。401（`vos_session_required`）时更新 VOS 会话，403（`invalid_origin_or_content_type`）时检查同源请求头，404（`not_found`）时检查账户运行时路径。GET 对格式错误的日期边界返回 400（`from and to must be YYYY-MM-DD dates`），读取失败返回 500（`The usage history could not be read`）。POST 同步失败返回 502（`OpenCode did not answer: <detail>`），可待 OpenCode 恢复后重试。网关返回 502 或 503 且错误为 `runtime_unavailable` 时，表示账户运行时不可用，请从 VOS 重新打开应用后重试。查询示例为 `api/usage-history?from=2026-12-01&to=2026-12-10`。
+
 ## VOS 服务
 
 在 OpenCode 会话中使用 vos-platform 技能查询 VOS API 或连接已安装的服务。MCPHub 工具显示为 vos-mcphub。调用 HybRAG 和 V-Office 需要安装相应应用，并为当前 VOS 账户授予访问权限。401 表示需要更新会话，502 表示网关未能完成上游请求。

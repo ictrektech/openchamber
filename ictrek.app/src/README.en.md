@@ -6,6 +6,20 @@ Your workspace and conversation data live in the app storage selected at install
 
 In Workspace, click **Thinking** next to the model name, or click **Thinking** on a highlighted row in the model menu. Select a level to use it for the next message. **Default** uses the model or agent default. The picker shows the levels advertised by the selected model. The workspace selection uses the existing OpenCode model reference (providerID, id and optional variant).
 
+## Panels, notifications, and usage history
+
+In **Settings → General**, set **Panel rail position** to **Bottom** to open panels below the chat. Panels that you moved manually keep their placement. In **Settings → Notifications**, enable **Work looks done** or **Waiting on you** for those agent updates. These controls use the existing app settings.
+
+Open **Settings → Usage** and find **History**. Choose daily or weekly totals and group by provider, model, or project. Saved totals survive deletion of the associated session. The history is stored in the current VOS account's app data. Estimated costs shown in the UI are calculated separately from the recorded cost returned by the API.
+
+### Usage history API
+
+Use the current VOS session cookie and the account runtime prefix `/app/com.ictrek.openchamber/runtime/<account>/`. **GET `api/usage-history`** reads saved data. Optional `from` and `to` query values must have the shape `YYYY-MM-DD`, are inclusive in the history time zone, and default to an open bound. Days are ordered by date. There is no pagination. **POST `api/usage-history/sync`** requests a refresh with a same-origin `Origin` and no body. It joins a running sync or reuses a successful sync from the past minute. An individual project failure returns 200 with a non-null error. A later refresh retries that project without losing other projects' totals.
+
+Both return HTTP 200 and JSON with `syncedAt` (last sync time in Unix milliseconds or null), `syncing` (boolean) and `error` (last sync error string or null). GET also returns `timeZone` (string), `projects` and `days` (both empty arrays for a range with no data). A project has string `key` and `path`, nullable string `name`, and string array `opencodeProjectIDs`. Each day has a `date` and `project` key, numeric `sessions`, `subagents`, `prompts`, and `steps`, a `models` array and an `unattributed` object. Model rows have string `providerID` and `modelID`, nullable string `variant`, numeric `steps` and `cost`, and a `tokens` object. The unattributed object has the same `cost` and `tokens` fields for usage outside a model. `cost` is recorded USD, and `tokens` has nonnegative counts for `input`, `output`, `reasoning`, `cacheRead`, and `cacheWrite`.
+
+Errors return an `error` string. Renew the VOS session on 401 (`vos_session_required`). Check the same-origin header on 403 (`invalid_origin_or_content_type`) and the runtime account path on 404 (`not_found`). GET returns 400 (`from and to must be YYYY-MM-DD dates`) for malformed bounds and 500 (`The usage history could not be read`) for a read failure. POST returns 502 (`OpenCode did not answer: <detail>`) on sync failure. Retry after OpenCode is available. A gateway 502 or 503 with `runtime_unavailable` indicates that OpenChamber could not reach the account runtime. Reopen it in VOS and retry. Example query: `api/usage-history?from=2026-12-01&to=2026-12-10`.
+
 ## VOS services
 
 Use the vos-platform skill in an OpenCode session to discover VOS APIs and connect installed services. MCPHub tools appear as vos-mcphub. HybRAG and V-Office calls require the respective app and access for the current VOS account. A 401 means the session must be renewed. A 502 means the gateway could not complete the upstream request.
