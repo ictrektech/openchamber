@@ -10,7 +10,7 @@ In Workspace, click **Thinking** next to the model name, or click **Thinking** o
 
 In **Settings → General**, set **Panel rail position** to **Bottom** to open panels below the chat. Panels that you moved manually keep their placement. In **Settings → Notifications**, enable **Work looks done** or **Waiting on you** for those agent updates. These controls use the existing app settings.
 
-Open **Settings → Usage** and find **History**. Choose daily or weekly totals and group by provider, model, or project. Saved totals survive deletion of the associated session. The history is stored in the current VOS account's app data. Estimated costs shown in the UI are calculated separately from the recorded cost returned by the API.
+In the workspace sidebar, open **Stats** and find **History**. Choose a time range, then group by provider, model, or project. The chart groups totals by day or week according to the range. Saved totals survive deletion of the associated session. The history is stored in the current VOS account's app data. Estimated costs shown in the UI are calculated separately from the recorded cost returned by the API.
 
 ### Usage history API
 
