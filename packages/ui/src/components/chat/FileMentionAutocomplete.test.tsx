@@ -106,7 +106,7 @@ const handle = React.createRef<FileMentionHandle>();
 
 let mentioned: string[] = [];
 
-const type = (searchQuery: string) => act(async () => root.render(
+const type = (searchQuery: string, onSkillSelect?: (name: string, service?: string) => void) => act(async () => root.render(
   <SyncProvider sdk={sdk} directory="">
     <I18nProvider>
       <RuntimeAPIContext.Provider value={apis}>
@@ -114,6 +114,7 @@ const type = (searchQuery: string) => act(async () => root.render(
           ref={handle}
           searchQuery={searchQuery}
           onClose={() => undefined}
+          onSkillSelect={onSkillSelect}
           onFileSelect={(file) => picked.push(file.relativePath ?? file.path)}
           onExtensionMentionSelect={(mention) => mentioned.push(mention.id)}
         />
@@ -348,4 +349,30 @@ test('an extension\'s rows leave a list held for a pending search once its folde
   await press('Enter');
   expect(mentioned).toEqual([]);
   expect(picked).toEqual(['src/app.ts']);
+});
+
+test('VOS skill mentions keep their selection while file search settles', async () => {
+  const selected: Array<[string, string | undefined]> = [];
+  const onSkillSelect = (name: string, service?: string) => { selected.push([name, service]); };
+  await type('HybRAG', onSkillSelect);
+  expect(host.textContent).not.toContain('HybRAG');
+
+  window.__OPENCHAMBER_VOS_BASE__ = '/app/com.ictrek.openchamber/';
+  await type('知识库', onSkillSelect);
+  expect(host.textContent).toContain('HybRAG');
+  await act(async () => handle.current?.handleKeyDown('Enter'));
+
+  await type('V-Office', onSkillSelect);
+  const office = Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'V-Office');
+  expect(office).toBeDefined();
+  await act(async () => office?.click());
+
+  await type('报销', onSkillSelect);
+  expect(host.textContent).toContain('Expense reimbursement');
+  await act(async () => handle.current?.handleKeyDown('Tab'));
+  expect(selected).toEqual([
+    ['hybrag', undefined],
+    ['vos-platform', 'V-Office'],
+    ['reimbursement', undefined],
+  ]);
 });

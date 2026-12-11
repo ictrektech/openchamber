@@ -26,6 +26,14 @@ Errors return an `error` string. Renew the VOS session on 401 (`vos_session_requ
 
 Use the vos-platform skill in an OpenCode session to discover VOS APIs and connect installed services. MCPHub tools appear as vos-mcphub. HybRAG and V-Office calls require the respective app and access for the current VOS account. A 401 means the session must be renewed. A 502 means the gateway could not complete the upstream request.
 
+### Call VOS apps from chat
+
+Type `@` in the workspace composer and select **HybRAG knowledge base**, a named service, or **VOS apps**. Type your request after the inserted skill and send it. For example, select HybRAG and ask “Search the Employee Handbook for lodging limits and cite the source.” The assistant searches the named knowledge base if your account can access it. If you leave the name out, it searches available knowledge bases. Check the cited document and excerpt in the reply.
+
+The menu also offers V-Office, MCPHub, V-Scheduler, V-Lens, Image Studio, PhotoCraft, AI Album, Gitea and GARM. Select **VOS apps** to ask which apps are installed or to request an operation supported by the VOS platform API. Access depends on the apps installed on your device and your VOS account permissions. If a service is unavailable, check its installation and your access. If the session expired, reopen OpenChamber from VOS.
+
+These shortcuts insert a skill in the composer. Sending the message uses the existing OpenCode session and VOS capability interfaces described under **Call the VOS platform API**. HybRAG uses the internal calls `vos-call GET /hybrag/api/v1/knowledge-bases` and `vos-call POST /hybrag/api/v1/knowledge-search <body-file>` with the current VOS account. The search sends `query` and the selected `knowledge_base_ids` and uses the returned `data` passages for citations. The shortcut adds no public API. Platform and Gitea/GARM operations that require approval still go through **VOS API operations**.
+
 ## Language and IM bot
 
 IM bots keep receiving messages if VOS model authorization expires. For a Scheduler model, the bot tells you to reopen OpenChamber with the original VOS account if the grant was revoked, or to retry if renewal is temporarily unavailable. Keep using the paired chat.

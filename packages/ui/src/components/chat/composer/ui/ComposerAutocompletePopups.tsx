@@ -45,7 +45,7 @@ interface ComposerAutocompletePopupsProps {
     mentionRef: React.RefObject<FileMentionHandle | null>;
     emojiRef: React.RefObject<EmojiAutocompleteHandle | null>;
     onCommandSelect: (command: CommandInfo) => void;
-    onSkillSelect: (skillName: string) => void;
+    onSkillSelect: (skillName: string, service?: string) => void;
     onSnippetSelect: (snippet: unknown, trigger: string) => void;
     snippetDraftText?: string;
     onSnippetDraftSaved?: (name: string) => void;
@@ -114,7 +114,7 @@ function AutocompletePopup(props: ComposerAutocompletePopupsProps & { open: Auto
                 <FileMentionAutocomplete
                     ref={props.mentionRef}
                     searchQuery={query}
-                    onReimbursementSelect={() => props.onSkillSelect('reimbursement')}
+                    onSkillSelect={props.onSkillSelect}
                     onFileSelect={props.onFileSelect}
                     onAgentSelect={props.onAgentSelect}
                     onSessionSelect={props.onSessionSelect}

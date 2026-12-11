@@ -115,8 +115,9 @@ export function useComposerCompletions({
         });
     });
 
-    const handleSkillSelect = useStableHandler((skillName: string) => {
-        replaceTypedToken((text) => openAutocomplete === 'mention' ? text.lastIndexOf('@') : lastPrefixSigilIndex(text, '$'), `$${skillName} `);
+    const handleSkillSelect = useStableHandler((skillName: string, service?: string) => {
+        const mention = service ? `$${skillName} ${service}: ` : `$${skillName} `;
+        replaceTypedToken((text) => openAutocomplete === 'mention' ? text.lastIndexOf('@') : lastPrefixSigilIndex(text, '$'), mention);
     });
 
     const handleSnippetSelect = useStableHandler((_snippet: unknown, trigger: string) => {

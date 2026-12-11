@@ -1,4 +1,3 @@
-import { reimbursementLabels } from '@/lib/i18n/messages/reimbursement.i18n';
 import React from 'react';
 import { cn, truncatePathMiddle } from '@/lib/utils';
 import { useFileSearchStore } from '@/stores/useFileSearchStore';
@@ -40,6 +39,7 @@ import { useGuestsStore } from '@/lib/guests/store';
 import { guestPackageIconSrc, resolveGuestIconName } from '@/lib/guests/icon';
 import { getRuntimeUrlResolver } from '@/lib/runtime-url';
 import { GuestIcon } from '@/components/layout/GuestRailIcon';
+import { matchingVosSkillMentions, type SkillMention } from './vosSkillMentions';
 
 const AGENTS_SHOWN_WITHOUT_QUERY = 6;
 
@@ -53,7 +53,7 @@ type AgentInfo = {
 
 type MentionRows = {
   key: string | null;
-  reimbursement: boolean;
+  skills: SkillMention[];
   agents: AgentInfo[];
   moreAgents: boolean;
   recentFiles: FileInfo[];
@@ -71,8 +71,8 @@ const ExtensionMentionIcon = ({ guestId }: { guestId: string }) => {
   return <GuestIcon icon={resolveGuestIconName(icon)} iconSrc={iconSrc} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />;
 };
 
-const mentionRowIds = ({ reimbursement, agents, recentFiles, results, sessions, extensions }: MentionRows): string[] => [
-  ...(reimbursement ? ['skill:reimbursement'] : []),
+const mentionRowIds = ({ skills, agents, recentFiles, results, sessions, extensions }: MentionRows): string[] => [
+  ...skills.map((skill) => `skill:${skill.service ?? skill.name}`),
   ...agents.map((agent) => `agent:${agent.name}`),
   ...recentFiles.map((file) => `file:${file.path}`),
   ...results.map((file) => `file:${file.path}`),
@@ -88,7 +88,7 @@ interface FileMentionAutocompleteProps {
   searchQuery: string;
   onFileSelect: (file: FileInfo) => void;
   onAgentSelect?: (agentName: string) => void;
-  onReimbursementSelect?: () => void;
+  onSkillSelect?: (skillName: string, service?: string) => void;
   onSessionSelect?: (session: Session) => void;
   onExtensionMentionSelect?: (mention: GuestMention) => void;
   currentSessionId?: string | null;
@@ -100,7 +100,7 @@ export const FileMentionAutocomplete = React.forwardRef<FileMentionHandle, FileM
   searchQuery,
   onFileSelect,
   onAgentSelect,
-  onReimbursementSelect,
+  onSkillSelect,
   onSessionSelect,
   onExtensionMentionSelect,
   currentSessionId = null,
@@ -311,11 +311,12 @@ export const FileMentionAutocomplete = React.forwardRef<FileMentionHandle, FileM
     });
     return () => controller.abort();
   }, [asksExtensions, currentDirectory, debouncedQuery]);
-  const reimbursementLabel = reimbursementLabels[locale];
-  const reimbursement = Boolean(onReimbursementSelect && globalThis.window?.__OPENCHAMBER_VOS_BASE__)
-    && matchesRankQuery([reimbursementLabel, 'reimbursement', 'expense report', '报销', '報銷'], normalizedSearchQuery);
+  const isVos = Boolean(globalThis.window?.__OPENCHAMBER_VOS_BASE__);
+  const skills = React.useMemo(() => (
+    isVos && onSkillSelect ? matchingVosSkillMentions({ locale, t }, normalizedSearchQuery) : []
+  ), [isVos, locale, normalizedSearchQuery, onSkillSelect, t]);
   const liveView = React.useMemo<MentionRows>(() => ({
-    reimbursement,
+    skills,
     key: settledSearchKey,
     agents: visibleAgents,
     moreAgents: visibleAgents.length < agents.length,
@@ -323,7 +324,7 @@ export const FileMentionAutocomplete = React.forwardRef<FileMentionHandle, FileM
     results: visibleResults,
     sessions: visibleSessions,
     extensions: extensionRows,
-  }), [agents.length, extensionRows, reimbursement, settledSearchKey, visibleAgents, visibleRecentFiles, visibleResults, visibleSessions]);
+  }), [agents.length, extensionRows, skills, settledSearchKey, visibleAgents, visibleRecentFiles, visibleResults, visibleSessions]);
   const [heldView, setHeldView] = React.useState(liveView);
   if (!searchPending && heldView !== liveView) {
     setHeldView(liveView);
@@ -331,9 +332,9 @@ export const FileMentionAutocomplete = React.forwardRef<FileMentionHandle, FileM
   const shownView = searchPending ? heldView : liveView;
   const view = React.useMemo(() => {
     const extensions = keepGuestItemsInScope(shownView.extensions, guests, mentionScope);
-    return { ...shownView, extensions, reimbursement };
-  }, [guests, mentionScope, reimbursement, shownView]);
-  const rowOffset = Number(view.reimbursement);
+    return { ...shownView, extensions, skills };
+  }, [guests, mentionScope, shownView, skills]);
+  const rowOffset = view.skills.length;
   const rowCount = rowOffset + view.agents.length + view.recentFiles.length + view.results.length + view.sessions.length + view.extensions.length;
   const listState = mentionListState(rowCount, searchPending);
 
@@ -502,8 +503,9 @@ export const FileMentionAutocomplete = React.forwardRef<FileMentionHandle, FileM
 
       if (key === 'Enter' || key === 'Tab') {
         const selectedRow = ((selectedIndexRef.current % total) + total) % total;
-        if (view.reimbursement && selectedRow === 0) {
-          onReimbursementSelect?.();
+        const skill = view.skills[selectedRow];
+        if (skill) {
+          onSkillSelect?.(skill.name, skill.service);
           return;
         }
         const safeIndex = selectedRow - rowOffset;
@@ -534,7 +536,7 @@ export const FileMentionAutocomplete = React.forwardRef<FileMentionHandle, FileM
         }
       }
     }
-  }), [view, rowCount, rowOffset, onClose, handleFileSelect, handleAgentPick, onReimbursementSelect, onSessionSelect, onExtensionMentionSelect, onKeyboardNavigate]);
+  }), [view, rowCount, rowOffset, onClose, handleFileSelect, handleAgentPick, onSkillSelect, onSessionSelect, onExtensionMentionSelect, onKeyboardNavigate]);
 
   const getFileIcon = (file: FileInfo) => {
     const ext = file.extension?.toLowerCase();
@@ -579,22 +581,23 @@ export const FileMentionAutocomplete = React.forwardRef<FileMentionHandle, FileM
             aria-busy={searchPending || undefined}
             className={cn('transition-opacity duration-150', searchPending && 'opacity-60 delay-150')}
           >
-            {view.reimbursement && (
+            {view.skills.map((skill, index) => (
               <button
+                key={skill.service ?? skill.name}
                 type="button"
-                ref={(el) => { itemRefs.current[0] = el; }}
+                ref={(el) => { itemRefs.current[index] = el; }}
                 className={cn(
                   'flex w-full items-center gap-2 px-2 py-1.5 text-start typography-ui-label rounded-lg',
-                  selectedIndex === 0 && 'bg-interactive-selection',
+                  selectedIndex === index && 'bg-interactive-selection',
                 )}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={onReimbursementSelect}
-                onMouseMove={() => setSelectedIndex(0)}
+                onClick={() => onSkillSelect?.(skill.name, skill.service)}
+                onMouseMove={() => setSelectedIndex(index)}
               >
-                <Icon name="file" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate font-medium">{reimbursementLabel}</span>
+                <Icon name={skill.icon} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate font-medium">{skill.label}</span>
               </button>
-            )}
+            ))}
             {view.agents.map((agent, index) => {
               const rowIndex = rowOffset + index;
               const isSelected = selectedIndex === rowIndex;

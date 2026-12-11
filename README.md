@@ -207,6 +207,10 @@ In the VOS App Drawer, expand **openchamber** for the workspace, VOS guide, IM b
 
 See [VOS installation and release](ictrek.app/README.md) and the [English](ictrek.app/src/README.en.md) or [Chinese](ictrek.app/src/README.zh-CN.md) user/API guide.
 
+### VOS app shortcuts
+
+Type `@` in the chat composer. Select **HybRAG knowledge base** to search with document citations, select a specific service such as **V-Office**, or select **VOS apps** to ask about other supported platform operations. Enter your request and send it. These shortcuts use your current VOS account and the existing [VOS user and API guide](ictrek.app/src/README.en.md#call-vos-apps-from-chat).
+
 ### Expense reimbursement on VOS
 
 Select **Reimbursement** from the workspace composer’s `@` menu, or send `/报销` in a linked WeChat bot’s private chat. Upload invoices and supporting documents, review the detected fields, then confirm export to generate the company workbook and original-material ZIP. See the [VOS user and API guide](ictrek.app/src/README.en.md#expense-reimbursement) for the complete procedure.

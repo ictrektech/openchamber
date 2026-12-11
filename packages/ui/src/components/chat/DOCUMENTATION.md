@@ -10,6 +10,9 @@ OpenCode access.
 
 ## Invariants
 
+- VOS service mentions insert a skill and, for named services that share the
+  platform skill, a service prefix. Selection only edits the draft. Account
+  authorization and execution belong to the existing VOS runtime.
 - A column's composer and transcript follow the same shown session. Pinned
   columns keep navigation, selection, draft input and focus local; app-wide
   pending input belongs to the main chat unless explicitly addressed.

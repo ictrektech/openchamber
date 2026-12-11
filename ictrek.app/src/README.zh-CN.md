@@ -26,6 +26,14 @@
 
 在 OpenCode 会话中使用 vos-platform 技能查询 VOS API 或连接已安装的服务。MCPHub 工具显示为 vos-mcphub。调用 HybRAG 和 V-Office 需要安装相应应用，并为当前 VOS 账户授予访问权限。401 表示需要更新会话，502 表示网关未能完成上游请求。
 
+### 在聊天中调用 VOS 应用
+
+在工作区输入框输入 `@`，选择 **HybRAG 知识库**、具体服务或 **VOS 应用**。在插入的技能后面写明需求，再发送消息。例如，选中 HybRAG 后输入「在员工手册中查询差旅住宿标准，并注明来源」。点名知识库时，助手会在当前账户有权访问的指定库内查找。省略库名时，助手会检索可用知识库。可在回复中核对引用的文档和片段。
+
+菜单还提供 V-Office、MCPHub、V-Scheduler、V-Lens、Image Studio、PhotoCraft、AI 相册、Gitea 和 GARM。选择 **VOS 应用**可查询已安装的应用，或请求 VOS 平台 API 支持的操作。可用功能取决于本机安装的应用和当前 VOS 账户的权限。服务不可用时请检查安装及访问权限。会话过期时，从 VOS 重新打开 OpenChamber。
+
+快捷入口会将技能插入输入框。发送后通过现有的 OpenCode 会话和「调用 VOS 平台 API」一节所述的 VOS 能力接口执行。HybRAG 按当前 VOS 账户权限执行内部调用 `vos-call GET /hybrag/api/v1/knowledge-bases` 和 `vos-call POST /hybrag/api/v1/knowledge-search <body-file>`，用 `query` 和选定的 `knowledge_base_ids` 检索，并引用 `data` 中的片段。此入口不新增公开 API。需要审批的平台及 Gitea、GARM 操作仍通过 **VOS API 操作**审核。
+
 ## 语言和 IM 机器人
 
 IM 机器人在 VOS 模型授权失效时仍可收取消息，并会提示用原 VOS 账号重新打开 OpenChamber。续期暂时失败时，会提示稍后重试。已绑定的渠道可继续使用。
